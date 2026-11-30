@@ -73,6 +73,12 @@ button{cursor:pointer}
 .nsb.slow{background:#8a5a00}.nsb.slow:after{border-top-color:#8a5a00}
 .nsb button{all:unset;cursor:pointer;background:#fff;color:#b3261e;border-radius:999px;padding:1px 10px;margin-inline-start:6px;font-weight:700;font-size:12px}
 .nsb.slow button{color:#8a5a00}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.qw{position:relative;display:block}
+.bar .qw{flex:1 1 220px;min-width:120px}
+.bar .qw .inp.q,.qw .inp{width:100%!important;flex:none!important;min-width:0;padding-inline-end:38px}
+.qx{all:unset;cursor:pointer;position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:#9aa6b2;color:#fff;font-size:18px;line-height:26px;text-align:center;font-weight:700}
+.qx[hidden],#bBackup[hidden]{display:none!important}
 .nsrow>td{padding:6px 8px 0!important;border:0!important}
 .themeBtn{position:absolute;top:12px;left:12px;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:var(--hero-ink);font-size:16px;line-height:1;display:grid;place-items:center;z-index:2}
 .themeBtn:hover{background:rgba(255,255,255,.22)}
@@ -376,7 +382,7 @@ body.hide-amt .stat b,body.hide-amt .stat em,body.hide-amt .tbl td.num,body.hide
       <div class="bar">
         <h2 id="hTitle">سجل العملاء</h2>
         <select class="inp sortsel" id="sortSel" aria-label="الترتيب"><option value="no">الرقم</option><option value="created">الأحدث</option><option value="delay">التأخر</option><option value="rem">المبلغ</option><option value="name">الاسم</option></select>
-        <input class="inp q" id="fq" type="search" placeholder="ابحث بالاسم أو الهاتف..." aria-label="بحث بالاسم أو الهاتف">
+        <span class="qw"><input class="inp q" id="fq" type="search" placeholder="ابحث بالاسم أو الهاتف..." aria-label="بحث بالاسم أو الهاتف"><button class="qx" type="button" hidden aria-label="مسح البحث">×</button></span>
       </div>
       <div class="chips" id="chips" role="group" aria-label="تصفية العملاء">
         <button type="button" class="fchip on" data-f="all">الكل <b id="cAll">0</b></button>
@@ -712,6 +718,12 @@ function nsClient(c){
   Object.keys(overlay).forEach(function(p){var o=overlay[p];if(p.indexOf('txs/')===0&&o.data&&o.data.cid===c.id)h+=nsBadge(p)});
   return h;
 }
+function qxSync(i){var b=i.parentNode&&i.parentNode.querySelector('.qx');if(b)b.hidden=!i.value}
+document.addEventListener('input',function(e){if(e.target.matches&&e.target.matches('.qw input'))qxSync(e.target)});
+document.addEventListener('click',function(e){
+  var x=e.target.closest&&e.target.closest('.qx');if(!x)return;
+  var i=x.parentNode.querySelector('input');i.value='';x.hidden=true;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus();
+});
 document.addEventListener('click',function(e){
   var t=e.target.closest&&e.target.closest('[data-nsretry],[data-nsdrop]');if(!t)return;
   var rt=t.getAttribute('data-nsretry'),path=rt||t.getAttribute('data-nsdrop'),o=overlay[path];if(!o)return;
@@ -746,7 +758,7 @@ function writeDoc(path,del,data,prevDoc){
   var next=prev.then(function(){return limit(function(){return del?db.doc(path).delete():db.doc(path).set(data)})});
   pathChain[path]=next.catch(function(){});
   return next.then(function(){
-    if(overlay[path]===token)delete overlay[path];
+    if(overlay[path]===token){delete overlay[path];try{renderAll();if(cm)paintClient()}catch(x){}}
   },function(e){
     var why=writeError(e,describeWrite(path,del,data));
     if(overlay[path]===token){if(del)delete overlay[path];else{token.state='failed';token.why=why}}
@@ -986,16 +998,19 @@ function openAlerts(){
 function lsGet(k){try{return Number(localStorage.getItem(k))||0}catch(e){return 0}}
 function lsSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 function bkReminder(){
-  var el=$('#bkNote');if(!el)return;
+  var el=$('#bkNote');if(!el)return;applyBkAccess();
+  if(!canBackup()){if(el.innerHTML)el.innerHTML='';return}
   var DAY=86400000,now=Date.now(),last=lsGet('ledger-lastbk'),snooze=lsGet('ledger-bksnooze');
-  var due=state.clients.length>0&&(!last||now-last>7*DAY)&&now>snooze;
+  var d0=new Date();d0.setHours(0,0,0,0);var due=state.clients.length>0&&last<d0.getTime()&&now>snooze;
   if(!due){if(el.innerHTML)el.innerHTML='';return}
   if(el.innerHTML)return;
-  var days=last?Math.floor((now-last)/DAY):0;
-  el.innerHTML='<div class="banner" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">'+(last?'مضى '+days+' يوماً على آخر نسخة احتياطية محفوظة على جهازك.':'لم تحفظ نسخة احتياطية على جهازك بعد.')+'</span><button class="btn solid" type="button" id="bkNow">احفظ نسخة الآن</button><button class="btn" type="button" id="bkLater">لاحقاً</button></div>';
+  var days=last?Math.max(1,Math.round((d0.getTime()-new Date(last).setHours(0,0,0,0))/DAY)):0;
+  el.innerHTML='<div class="banner" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 200px">'+(last?'🗂️ نسخة اليوم الاحتياطية لم تُحفظ بعد على جهازك'+(days>1?' (آخر نسخة قبل '+days+' أيام).':'.'):'🗂️ لم تحفظ نسخة احتياطية على جهازك بعد.')+'</span><button class="btn solid" type="button" id="bkNow">احفظ نسخة الآن</button><button class="btn" type="button" id="bkLater">لاحقاً</button></div>';
   $('#bkNow').addEventListener('click',function(){backup();el.innerHTML=''});
-  $('#bkLater').addEventListener('click',function(){lsSet('ledger-bksnooze',Date.now()+2*DAY);el.innerHTML=''});
+  $('#bkLater').addEventListener('click',function(){lsSet('ledger-bksnooze',Date.now()+3*3600000);el.innerHTML=''});
 }
+setInterval(function(){try{if(loaded)bkReminder()}catch(e){}},60000);
+document.addEventListener('visibilitychange',function(){try{if(!document.hidden&&loaded)bkReminder()}catch(e){}});
 function renderAll(){
   var ok=checkLock();
   if(!loaded||!ok)return;
@@ -1292,7 +1307,7 @@ function openTxs(){
   var f={type:'all',q:''};
   var o=openModal('<div class="mhead"><h3>الحركات المالية</h3><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="grid2"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="t" value="all" checked><span>الكل</span></label><label><input type="radio" name="t" value="payment"><span>الدفعات</span></label><label><input type="radio" name="t" value="debt"><span>الديون</span></label></div>'+
-    '<input class="inp" id="txq" type="search" placeholder="ابحث باسم العميل..." aria-label="بحث"></div>'+
+    '<span class="qw"><input class="inp" id="txq" type="search" placeholder="ابحث باسم العميل..." aria-label="بحث"><button class="qx" type="button" hidden aria-label="مسح البحث">×</button></span></div>'+
     '<div id="txBody"></div><div class="foot"><button class="btn" type="button" id="txPdf">تصدير PDF</button><button class="btn sp" type="button" data-close>إغلاق</button></div>','wide');
   var shown=[];
   function paint(){
@@ -1535,7 +1550,11 @@ function showCopy(label,text){
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text):Promise.reject()).then(function(){toast('تم النسخ')}).catch(function(){toast('حدد النص ثم انسخه يدوياً')});
   });
 }
+var OWNER_EMAIL='alijabbar19933@gmail.com';
+function canBackup(){var u=window.claude&&window.claude.user;var em=u&&u.email?String(u.email).toLowerCase():'';return !em||em===OWNER_EMAIL}
+function applyBkAccess(){var b=$('#bBackup');if(b)b.hidden=!canBackup()}
 function backup(){
+  if(!canBackup()){toast('النسخ الاحتياطي متاح لصاحب الحساب فقط');return}
   lsSet('ledger-lastbk',Date.now());
   saveFile('debts-backup-'+today()+'.json',JSON.stringify({app:'debts',version:2,exportedAt:new Date().toISOString(),data:snapshotData()},null,1),'النسخة الاحتياطية');
 }
@@ -1901,9 +1920,9 @@ function setHide(on){document.body.classList.toggle('hide-amt',on);$('#bEye').se
 $('#bEye').addEventListener('click',function(){setHide(!document.body.classList.contains('hide-amt'))});
 try{if(localStorage.getItem('ledger-hide'))setHide(true)}catch(e){}
 $('#bnav').addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(!b)return;var g=b.getAttribute('data-go');
-  if(g==='customers'||g==='suppliers'){ui.tab=g;ui.f='all';ui.q='';$('#fq').value='';try{localStorage.setItem('ledger-tab',g)}catch(x){}renderStats();renderTable();window.scrollTo({top:0,behavior:'smooth'})}
+  if(g==='customers'||g==='suppliers'){ui.tab=g;ui.f='all';ui.q='';$('#fq').value='';qxSync($('#fq'));try{localStorage.setItem('ledger-tab',g)}catch(x){}renderStats();renderTable();window.scrollTo({top:0,behavior:'smooth'})}
   else if(g==='txs')openTxs();else if(g==='trash')openTrash();else openSettings()});
-document.querySelectorAll('#tabs2 [data-tab]').forEach(function(b){b.addEventListener('click',function(){ui.tab=b.getAttribute('data-tab');ui.f='all';ui.q='';$('#fq').value='';try{localStorage.setItem('ledger-tab',ui.tab)}catch(e){}renderStats();renderTable()})});
+document.querySelectorAll('#tabs2 [data-tab]').forEach(function(b){b.addEventListener('click',function(){ui.tab=b.getAttribute('data-tab');ui.f='all';ui.q='';$('#fq').value='';qxSync($('#fq'));try{localStorage.setItem('ledger-tab',ui.tab)}catch(e){}renderStats();renderTable()})});
 try{var lt=localStorage.getItem('ledger-tab');if(lt==='suppliers')ui.tab='suppliers'}catch(e){}
 $('#bBell').addEventListener('click',openAlerts);
 /* amount fields: group digits with commas while typing (10,000 / 100,000) */
