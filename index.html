@@ -79,6 +79,14 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .bar .qw .inp.q,.qw .inp{width:100%!important;flex:none!important;min-width:0;padding-inline-end:38px}
 .qx{all:unset;cursor:pointer;position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:#9aa6b2;color:#fff;font-size:18px;line-height:26px;text-align:center;font-weight:700}
 .qx[hidden],#bBackup[hidden]{display:none!important}
+.modal{overflow-x:hidden}
+.modal>*,.modal .sec,.modal form{min-width:0;max-width:100%}
+.modal .mtbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.modal input.inp,.modal select.inp{max-width:100%;min-width:0;box-sizing:border-box}
+.modal input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;text-align:center}
+.jumpbar{margin:0 0 10px}.jumpsel{width:100%;font-weight:700}
+.lockchip{font-size:15px;margin-inline-start:4px}
+.lockmsg{background:#fff3cd;color:#664d03;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px}
 .nsrow>td{padding:6px 8px 0!important;border:0!important}
 .themeBtn{position:absolute;top:12px;left:12px;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:var(--hero-ink);font-size:16px;line-height:1;display:grid;place-items:center;z-index:2}
 .themeBtn:hover{background:rgba(255,255,255,.22)}
@@ -379,6 +387,7 @@ body.hide-amt .stat b,body.hide-amt .stat em,body.hide-amt .tbl td.num,body.hide
       <div id="bkNote"></div>
       <div id="cap"></div>
       <div class="stats" id="stats"></div>
+      <div class="jumpbar"><select class="inp jumpsel" id="jumpSel" aria-label="قائمة الأسماء"><option value="">📋 قائمة الأسماء</option></select></div>
       <div class="bar">
         <h2 id="hTitle">سجل العملاء</h2>
         <select class="inp sortsel" id="sortSel" aria-label="الترتيب"><option value="no">الرقم</option><option value="created">الأحدث</option><option value="delay">التأخر</option><option value="rem">المبلغ</option><option value="name">الاسم</option></select>
@@ -602,7 +611,7 @@ function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')}
 /* ---------- model ---------- */
 function normClient(d){
   if(!d||typeof d.name!=='string'||!d.name)return null;
-  return {no:Number(d.no)||0,name:d.name,phone:String(d.phone||''),cur:d.cur==='USD'?'USD':'IQD',note:String(d.note||''),kind:d.kind==='supplier'?'supplier':'customer',del:Number(d.del)||0,delBy:String(d.delBy||''),createdAt:Number(d.createdAt)||0};
+  return {no:Number(d.no)||0,name:d.name,phone:String(d.phone||''),cur:d.cur==='USD'?'USD':'IQD',note:String(d.note||''),kind:d.kind==='supplier'?'supplier':'customer',del:Number(d.del)||0,delBy:String(d.delBy||''),locked:Number(d.locked)||0,lockBy:String(d.lockBy||''),createdAt:Number(d.createdAt)||0};
 }
 function normTx(d){
   if(!d||typeof d.cid!=='string')return null;
@@ -628,7 +637,7 @@ function rebuild(){
   state.delTxs=dtx.sort(function(a,b){return b.del-a.del});
   var allc=Object.keys(cdocs).map(function(id){
     var c=cdocs[id],txs=(by[id]||[]).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.createdAt-b.createdAt});
-    return {id:id,no:c.no,name:c.name,phone:c.phone,cur:c.cur,note:c.note,kind:c.kind,del:c.del,delBy:c.delBy||'',createdAt:c.createdAt,txs:txs};
+    return {id:id,no:c.no,name:c.name,phone:c.phone,cur:c.cur,note:c.note,kind:c.kind,del:c.del,delBy:c.delBy||'',createdAt:c.createdAt,locked:c.locked||0,lockBy:c.lockBy||'',txs:txs};
   });
   state.clients=allc.filter(function(c){return !c.del});state.trash=allc.filter(function(c){return c.del}).sort(function(a,b){return b.del-a.del});
 }
@@ -957,13 +966,13 @@ function renderTable(){
     var c=r.c,k=r.k;
     return '<tr class="r-'+k.status+'" data-id="'+c.id+'">'+
       '<td class="c-no"><span class="no">'+c.no+'</span></td>'+
-      '<td class="c-name" data-label="'+(isSup()?'اسم المورد':'اسم العميل')+'">'+nsClient(c)+'<button class="namebtn" type="button" data-act="view">'+esc(c.name)+'</button>'+(c.phone?'<small>'+esc(c.phone)+'</small>'+qIcons(c):'')+'</td>'+
+      '<td class="c-name" data-label="'+(isSup()?'اسم المورد':'اسم العميل')+'">'+nsClient(c)+'<button class="namebtn" type="button" data-act="view">'+esc(c.name)+'</button>'+(c.locked?'<span class="lockchip" title="مقفل">🔒</span>':'')+(c.phone?'<small>'+esc(c.phone)+'</small>'+qIcons(c):'')+'</td>'+
       '<td class="num debt" data-label="إجمالي الدين">'+fm(k.ct,c.cur)+'</td>'+
       '<td class="num got" data-label="المبلغ المستلم">'+fm(k.cp,c.cur)+'</td>'+
       '<td class="cen" data-label="المتبقي"><span class="chip '+(k.rem>0?'chip-rem':'chip-ok')+'">'+fm(Math.max(0,k.rem),c.cur)+'</span></td>'+
       '<td class="cen" data-label="مدة التأخير"><span class="pill p-'+k.status+'">'+delayText(k)+'</span>'+(k.due?'<small class="due">الاستحقاق '+showD(k.due)+'</small>':'')+'</td>'+
       '<td class="c-note" data-label="الملاحظات"><textarea data-note rows="2" placeholder="ملاحظات..." aria-label="ملاحظات '+esc(c.name)+'">'+esc(c.note)+'</textarea></td>'+
-      '<td class="c-act"><button class="mini debt" type="button" data-act="debt">'+(isSup()?'+ مشتريات':'+ دين')+'</button><button class="mini pay" type="button" data-act="pay"'+(k.rem>0?'':' disabled')+'>'+(isSup()?'+ سددت':'استلام دفعة/تسديد')+'</button><button class="mini" type="button" data-act="view">السجل</button><button class="mini del" type="button" data-act="del">حذف</button></td>'+
+      '<td class="c-act"><button class="mini debt" type="button" data-act="debt"'+(c.locked?' disabled':'')+'>'+(isSup()?'+ مشتريات':'+ دين')+'</button><button class="mini pay" type="button" data-act="pay"'+(k.rem>0&&!c.locked?'':' disabled')+'>'+(isSup()?'+ سددت':'استلام دفعة/تسديد')+'</button><button class="mini" type="button" data-act="view">السجل</button><button class="mini del" type="button" data-act="del">حذف</button></td>'+
     '</tr>';
   }).join('');
 }
@@ -1011,10 +1020,18 @@ function bkReminder(){
 }
 setInterval(function(){try{if(loaded)bkReminder()}catch(e){}},60000);
 document.addEventListener('visibilitychange',function(){try{if(!document.hidden&&loaded)bkReminder()}catch(e){}});
+var jumpSig='';
+function fillJump(){
+  var el=$('#jumpSel');if(!el)return;
+  var l=curList().slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ar')});
+  var sig=(isSup()?'s':'c')+'|'+l.map(function(c){return c.id+':'+c.name+(c.locked?'L':'')}).join('|');
+  if(sig===jumpSig)return;jumpSig=sig;
+  el.innerHTML='<option value="">📋 '+(isSup()?'قائمة الموردين':'قائمة العملاء')+' ('+l.length+')</option>'+l.map(function(c){return '<option value="'+c.id+'">'+(c.locked?'🔒 ':'')+esc(c.name)+'</option>'}).join('');
+}
 function renderAll(){
   var ok=checkLock();
   if(!loaded||!ok)return;
-  renderStats();renderAlerts();renderTable();bkReminder();
+  renderStats();renderAlerts();renderTable();fillJump();bkReminder();
   if(cm){
     var ae=document.activeElement;
     if(!(ae&&cm.m.contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))paintClient();
@@ -1128,10 +1145,11 @@ function paintClient(){
   var isDebt=ed?ed.type==='debt':false;
   var m=cm.m;
   m.innerHTML=
-    '<div class="mhead"><div>'+nsBadge('clients/'+c.id)+'<h3>'+esc(c.name)+'</h3>'+(c.phone?'<small>'+esc(c.phone)+'</small>':'')+'</div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
+    '<div class="mhead"><div>'+nsBadge('clients/'+c.id)+'<h3>'+esc(c.name)+(c.locked?' <span class="lockchip">🔒</span>':'')+'</h3>'+(c.phone?'<small>'+esc(c.phone)+'</small>':'')+'</div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="mini-stats"><div><span>إجمالي الدين</span><b class="t-debt">'+fm(k.ct,c.cur)+'</b></div><div><span>المستلم</span><b class="t-pay">'+fm(k.cp,c.cur)+'</b></div><div><span>المتبقي</span><b style="color:var(--rem)">'+fm(Math.max(0,k.rem),c.cur)+'</b></div></div>'+
     '<div><span class="pill p-'+k.status+'">'+(k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعد الاستحقاق':'متأخر '+k.delay+' يوم')+'</span>'+(k.due?' <small class="due" style="display:inline">أقرب استحقاق '+showD(k.due)+'</small>':'')+'</div>'+
-    '<form id="fTx" class="sec" novalidate><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
+    (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+'. لا يمكن إضافة أو تعديل أو حذف حركات حتى تفتح القفل.</div>':'')+
+    '<form id="fTx" class="sec" novalidate'+(c.locked?' hidden':'')+'><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
       '<div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(isDebt?'':' checked')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div>'+
       '<div class="grid2"><label class="field">المبلغ<input class="inp" name="amount" inputmode="numeric" placeholder="0" data-first value="'+(ed?money(ed.amount):'')+'"></label>'+
       '<label class="field">التاريخ<input class="inp" type="date" name="date" value="'+(ed?esc(ed.date):t)+'"></label>'+
@@ -1141,7 +1159,7 @@ function paintClient(){
       '<div class="foot"><button class="btn solid" type="submit">'+(ed?'حفظ التعديل':'حفظ الحركة')+'</button>'+(ed?'<button class="btn" type="button" data-canceledit>إلغاء التعديل</button>':'')+'</div></form>'+
     '<div class="sec"><h4>سجل الحركات ('+txs.length+')</h4>'+
       (txs.length?'<div class="mtbl-wrap"><table class="mtbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الاستحقاق</th><th>بواسطة</th><th>ملاحظة</th><th></th></tr></thead><tbody>'+
-        txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id);return (nb?'<tr class="nsrow"><td colspan="7">'+nb+'</td></tr>':'')+'<tr><td>'+dtCell(x)+'</td><td class="'+(p?'t-pay':'t-debt')+'">'+(p?'دفعة':'دين')+'</td><td class="m '+(p?'t-pay':'t-debt')+'">'+fm(x.amount,c.cur)+'</td><td>'+(p?'—':showD(x.due||addDays(x.date,S().termDays)))+'</td><td>'+esc(byName(x)||'—')+'</td><td>'+esc(x.note)+'</td><td style="white-space:nowrap"><button class="btn" type="button" data-edittx="'+x.id+'" style="padding:2px 10px">تعديل</button> <button class="btn danger" type="button" data-deltx="'+x.id+'" style="padding:2px 10px">حذف</button></td></tr>'}).join('')+
+        txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id);return (nb?'<tr class="nsrow"><td colspan="7">'+nb+'</td></tr>':'')+'<tr><td>'+dtCell(x)+'</td><td class="'+(p?'t-pay':'t-debt')+'">'+(p?'دفعة':'دين')+'</td><td class="m '+(p?'t-pay':'t-debt')+'">'+fm(x.amount,c.cur)+'</td><td>'+(p?'—':showD(x.due||addDays(x.date,S().termDays)))+'</td><td>'+esc(byName(x)||'—')+'</td><td>'+esc(x.note)+'</td><td style="white-space:nowrap">'+(c.locked?'🔒':'<button class="btn" type="button" data-edittx="'+x.id+'" style="padding:2px 10px">تعديل</button> <button class="btn danger" type="button" data-deltx="'+x.id+'" style="padding:2px 10px">حذف</button>')+'</td></tr>'}).join('')+
       '</tbody></table></div>':'<div class="msgbox">لا توجد حركات مسجلة لهذا العميل.</div>')+
     '</div>'+
     '<details class="edit"><summary>تعديل بيانات العميل</summary><form id="fEdit" class="sec" novalidate>'+
@@ -1152,12 +1170,12 @@ function paintClient(){
       '<div><button class="btn" type="submit">حفظ البيانات</button></div></form></details>'+
     '<div class="foot"><a class="btn good" href="'+(num?'https://wa.me/'+num+'?text='+encodeURIComponent(msg):'#')+'" target="_blank" rel="noopener" '+(num&&k.rem>0?'':'aria-disabled="true"')+'>تذكير واتساب</a>'+
       '<button class="btn" type="button" data-stmt>كشف حساب PDF</button>'+
-      '<button class="btn danger sp" type="button" data-delclient>حذف العميل</button><button class="btn" type="button" data-close>إغلاق</button></div>';
+      '<button class="btn" type="button" data-lock>'+(c.locked?'🔓 فتح قفل الدين':'🔒 قفل الدين')+'</button><button class="btn danger sp" type="button" data-delclient>حذف العميل</button><button class="btn" type="button" data-close>إغلاق</button></div>';
   var fTx=m.querySelector('#fTx');
   fTx.querySelectorAll('input[name=type]').forEach(function(r){r.addEventListener('change',function(){m.querySelector('#dueWrap').hidden=fTx.type.value!=='debt'})});
   var ce=m.querySelector('[data-canceledit]');if(ce)ce.addEventListener('click',function(){cm.edit=null;paintClient()});
   fTx.addEventListener('submit',function(e){
-    e.preventDefault();
+    e.preventDefault();if(c.locked)return;
     var f=e.target,type=f.type.value,amt=parseAmt(f.amount.value),err=m.querySelector('#eTx');
     if(!(amt>0)){err.textContent='اكتب مبلغاً صحيحاً أكبر من صفر.';return}
     var others=c.txs.filter(function(x){return !ed||x.id!==ed.id});
@@ -1174,8 +1192,15 @@ function paintClient(){
     e.preventDefault();
     var f=e.target,name=f.name.value.trim();
     if(!name){m.querySelector('#eEdit').textContent='الاسم مطلوب.';return}
-    putClient(c.id,{no:c.no,name:name,phone:f.phone.value.trim(),cur:f.cur.value,note:c.note,kind:c.kind,createdAt:c.createdAt});
+    putClient(c.id,{no:c.no,name:name,phone:f.phone.value.trim(),cur:f.cur.value,note:c.note,kind:c.kind,createdAt:c.createdAt,locked:c.locked||0,lockBy:c.lockBy||''});
     afterChange();paintClient();toast('تم حفظ بيانات العميل');
+  });
+  var lk=m.querySelector('[data-lock]');
+  if(lk)lk.addEventListener('click',function(){
+    var cd=cdocs[c.id];if(!cd)return;
+    var on=!c.locked;
+    putClient(c.id,Object.assign({},cd,{locked:on?Date.now():0,lockBy:on?me():''}));
+    cm.edit=null;afterChange();paintClient();toast(on?'🔒 تم قفل الدين':'🔓 تم فتح القفل');
   });
   m.querySelectorAll('[data-edittx]').forEach(function(b){b.addEventListener('click',function(){cm.edit=b.getAttribute('data-edittx');paintClient();var f=cm.m.querySelector('#fTx [name=amount]');if(f)f.focus()})});
   m.querySelectorAll('[data-deltx]').forEach(function(b){b.addEventListener('click',function(){
@@ -1191,6 +1216,7 @@ function paintClient(){
 }
 function delClient(id){
   var c=getClient(id);if(!c)return;
+  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
   confirmBox('نقل <b>'+esc(c.name)+'</b> وكل حركاته إلى المحذوفات؟ تستطيع استرجاعه من هناك.','نقل إلى المحذوفات',true).then(function(ok){
     if(!ok)return;
     var cdoc=cdocs[id];
@@ -1238,6 +1264,7 @@ function openTrash(){
 /* ---------- quick payment ---------- */
 function openPay(id){
   var c=getClient(id);if(!c)return;
+  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
   var k=calc(c);
   if(k.rem<=0){toast('هذا العميل مسدد بالكامل');return}
   var o=openModal('<div class="mhead"><div><h3>استلام دفعة / تسديد</h3><small style="direction:rtl;text-align:right">'+esc(c.name)+'</small></div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
@@ -1270,6 +1297,7 @@ function openPay(id){
 /* ---------- quick new debt ---------- */
 function openDebt(id){
   var c=getClient(id);if(!c)return;
+  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
   var k=calc(c),t=today();
   var o=openModal('<div class="mhead"><div><h3>إضافة دين جديد</h3><small style="direction:rtl;text-align:right">'+esc(c.name)+'</small></div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="mini-stats"><div><span>إجمالي الدين</span><b class="t-debt">'+fm(k.ct,c.cur)+'</b></div><div><span>المستلم</span><b class="t-pay">'+fm(k.cp,c.cur)+'</b></div><div><span>المتبقي</span><b style="color:var(--rem)">'+fm(Math.max(0,k.rem),c.cur)+'</b></div></div>'+
@@ -1915,6 +1943,7 @@ document.querySelectorAll('.fchip').forEach(function(b){b.addEventListener('clic
 $('#stats').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(b){ui.f=b.getAttribute('data-f');renderStats();renderTable()}});
 $('#fab').addEventListener('click',openAdd);
 $('#bTrash').addEventListener('click',openTrash);
+$('#jumpSel').addEventListener('change',function(e){var v=e.target.value;e.target.value='';if(v)openClient(v)});
 $('#sortSel').addEventListener('change',function(e){var k=e.target.value;ui.key=k;ui.dir=(k==='no'||k==='name')?1:-1;renderTable()});
 function setHide(on){document.body.classList.toggle('hide-amt',on);$('#bEye').setAttribute('aria-pressed',on?'true':'false');try{localStorage.setItem('ledger-hide',on?'1':'')}catch(e){}}
 $('#bEye').addEventListener('click',function(){setHide(!document.body.classList.contains('hide-amt'))});
