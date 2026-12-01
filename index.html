@@ -92,6 +92,15 @@ body.bg-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .jumpbar{margin:0 0 10px}.jumpsel{width:100%;font-weight:700}
 .lockn{display:block;margin-top:6px;background:#fdeceb;color:#b3261e;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:normal;text-align:center}
 .lockn.ok{background:#e8f4ec;color:#1f7a46}
+.grab{touch-action:none;display:flex;justify-content:center;padding:2px 0 6px;cursor:grab;user-select:none;-webkit-user-select:none}
+.grab span{width:46px;height:5px;border-radius:3px;background:#b8c2cc}
+.logsec h4[data-grab]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.grabhint{font-weight:600;color:var(--muted);font-size:11.5px;margin-inline-start:6px}
+.modal.cm.logfull>*:not(.mhead):not(.mini-stats):not(.logsec):not(.foot){display:none}
+.modal.cm.logfull .logsec{min-height:0}
+.segrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mini-edit{all:unset;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--surface)}
+details.edit:not([open]){display:none}
 .lockchip{font-size:15px;margin-inline-start:4px}
 .c-name{position:relative}
 .lockbtn{all:unset;cursor:pointer;position:absolute;left:6px;top:8px;width:38px;height:38px;border-radius:50%;text-align:center;line-height:38px;font-size:18px;background:rgba(120,135,150,.16)}
@@ -525,6 +534,9 @@ body.hide-amt .stat b,body.hide-amt .stat em,body.hide-amt .tbl td.num,body.hide
         var u=window.__fbAuth&&window.__fbAuth.currentUser;
         if((c==='permission-denied'||c==='unauthenticated')&&u){
           return u.getIdToken(true).catch(function(){}).then(function(){return new Promise(function(r){setTimeout(r,900)})}).then(fn);
+        }
+        if(c==='failed-precondition'||c==='aborted'||c==='internal'||c==='unknown'){
+          return new Promise(function(r){setTimeout(r,1500)}).then(fn);
         }
         throw e;
       });
@@ -1193,14 +1205,14 @@ function paintClient(){
     '<div><span class="pill p-'+k.status+'">'+(k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعد الاستحقاق':'متأخر '+k.delay+' يوم')+'</span>'+(k.due?' <small class="due" style="display:inline">أقرب استحقاق '+showD(k.due)+'</small>':'')+'</div>'+
     (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+(debtBlocked(c)?': لا يمكن إضافة دين جديد حتى يُسدَّد المتبقي ('+fm(calc(c).rem,c.cur)+') بالكامل. التسديد متاح.':'. تم التسديد كاملاً، يمكن إضافة دين.')+'</div>':'')+
     '<form id="fTx" class="sec" novalidate><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
-      '<div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(isDebt?'':' checked')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div>'+
+      '<div class="segrow"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(isDebt?'':' checked')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div><button class="mini-edit" type="button" data-editc>✏️ تعديل العميل</button></div>'+
       '<div class="grid2"><label class="field">المبلغ<input class="inp" name="amount" inputmode="numeric" placeholder="0" data-first value="'+(ed?money(ed.amount):'')+'"></label>'+
       '<label class="field">التاريخ<input class="inp" type="date" name="date" value="'+(ed?esc(ed.date):t)+'"></label>'+
       '<label class="field" id="dueWrap"'+(isDebt?'':' hidden')+'>موعد الاستحقاق<input class="inp" type="date" name="due" value="'+(ed&&ed.due?esc(ed.due):addDays(t,S().termDays))+'"></label>'+
       '<label class="field">ملاحظة<input class="inp" name="note" value="'+(ed?esc(ed.note):'')+'"></label></div>'+
       '<div class="err" id="eTx" role="alert"></div>'+
       '<div class="foot"><button class="btn solid" type="submit">'+(ed?'حفظ التعديل':'حفظ الحركة')+'</button>'+(ed?'<button class="btn" type="button" data-canceledit>إلغاء التعديل</button>':'')+'</div></form>'+
-    '<div class="sec logsec"><h4>سجل الحركات ('+txs.length+')</h4>'+
+    '<div class="sec logsec"><div class="grab" data-grab role="button" aria-label="سحب لتوسيع أو تصغير السجل"><span></span></div><h4 data-grab>سجل الحركات ('+txs.length+') <small class="grabhint">'+(cm.logfull?'▼ اسحب للأسفل':'▲ اسحب للأعلى')+'</small></h4>'+
       (txs.length?'<div class="mtbl-wrap"><table class="mtbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الاستحقاق</th><th>بواسطة</th><th>ملاحظة</th><th></th></tr></thead><tbody>'+
         txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id);return (nb?'<tr class="nsrow"><td colspan="7">'+nb+'</td></tr>':'')+'<tr><td>'+dtCell(x)+'</td><td class="'+(p?'t-pay':'t-debt')+'">'+(p?'دفعة':'دين')+'</td><td class="m '+(p?'t-pay':'t-debt')+'">'+fm(x.amount,c.cur)+'</td><td>'+(p?'—':showD(x.due||addDays(x.date,S().termDays)))+'</td><td>'+esc(byName(x)||'—')+'</td><td>'+esc(x.note)+'</td><td style="white-space:nowrap">'+'<button class="btn" type="button" data-edittx="'+x.id+'" style="padding:2px 10px">تعديل</button> <button class="btn danger" type="button" data-deltx="'+x.id+'" style="padding:2px 10px">حذف</button>'+'</td></tr>'}).join('')+
       '</tbody></table></div>':'<div class="msgbox">لا توجد حركات مسجلة لهذا العميل.</div>')+
@@ -1232,6 +1244,22 @@ function paintClient(){
     var was=!!ed;cm.edit=null;afterChange();paintClient();
     toast(was?'تم حفظ التعديل':type==='payment'?'تم تسجيل الدفعة':'تمت إضافة الدين');
   });
+  if(cm.edit)cm.logfull=false;
+  m.classList.toggle('logfull',!!cm.logfull);
+  m.querySelectorAll('[data-grab]').forEach(function(g){
+    var y0=null,moved=false;
+    g.addEventListener('pointerdown',function(e){y0=e.clientY;moved=false;try{g.setPointerCapture(e.pointerId)}catch(x){}});
+    g.addEventListener('pointermove',function(e){if(y0!==null&&Math.abs(e.clientY-y0)>8)moved=true});
+    g.addEventListener('pointerup',function(e){
+      if(y0===null)return;var dy=e.clientY-y0;y0=null;
+      var want=cm.logfull;
+      if(dy<-28)want=true;else if(dy>28)want=false;else if(!moved)want=!cm.logfull;
+      if(want!==!!cm.logfull){cm.logfull=want;paintClient();var w=cm.m.querySelector('.mtbl-wrap');if(w)w.scrollTop=0}
+    });
+    g.addEventListener('pointercancel',function(){y0=null});
+  });
+  var eb=m.querySelector('[data-editc]');
+  if(eb)eb.addEventListener('click',function(){var d=m.querySelector('details.edit');d.open=true;setTimeout(function(){d.scrollIntoView({block:'center',behavior:'smooth'});var i=d.querySelector('input');if(i)i.focus({preventScroll:true})},50)});
   m.querySelector('#fEdit').addEventListener('submit',function(e){
     e.preventDefault();
     var f=e.target,name=f.name.value.trim();
