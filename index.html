@@ -82,10 +82,13 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 body.bg-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .overlay,.modal{overscroll-behavior:contain}
 .modal{overflow-x:hidden}
+.modal::after{content:"";flex:0 0 calc(22px + env(safe-area-inset-bottom,0px))}
 .modal>*,.modal .sec,.modal form{min-width:0;max-width:100%}
 .modal .mtbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .modal input.inp,.modal select.inp{max-width:100%;min-width:0;box-sizing:border-box}
-.modal input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;text-align:center}
+.modal input[type=date]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;width:100%;height:37px;min-height:0;padding-top:0;padding-bottom:0;line-height:1.2;text-align:center}
+.modal input[type=date]::-webkit-date-and-time-value{text-align:center;margin:0;min-height:1.2em}
+.modal input[type=date]::-webkit-datetime-edit{padding:0;display:flex;justify-content:center}
 .jumpbar{margin:0 0 10px}.jumpsel{width:100%;font-weight:700}
 .lockn{display:block;margin-top:6px;background:#fdeceb;color:#b3261e;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:normal;text-align:center}
 .lockn.ok{background:#e8f4ec;color:#1f7a46}
@@ -104,6 +107,7 @@ body.bg-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .modal.cm form.sec{gap:6px}.modal.cm form.sec h4{margin:0}
 .modal.cm form .grid2{grid-template-columns:1fr 1fr;gap:6px}
 .modal.cm form .grid2 .field:last-child{grid-column:1/-1}
+.modal.cm>.foot{position:sticky;bottom:0;z-index:3;background:var(--surface);padding:10px 0 6px;margin-top:auto;box-shadow:0 -10px 12px -10px rgba(0,0,0,.25)}
 .modal.cm .foot{gap:6px}.modal.cm .foot .btn{padding:8px 10px;font-size:13px}
 .modal.cm details.edit{margin:0}
 @media (max-height:640px){.modal.cm{overflow:auto;height:auto}.modal.cm .logsec{min-height:220px}}
@@ -187,7 +191,7 @@ td.cen{text-align:center}
 /* modals */
 .overlay{position:fixed;inset:0;background:rgba(8,18,28,.55);display:flex;align-items:center;justify-content:center;
   padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));z-index:50}
-.modal{background:var(--surface);color:var(--ink);border-radius:18px;width:100%;max-width:520px;max-height:100%;overflow:auto;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:16px}
+.modal{background:var(--surface);color:var(--ink);border-radius:18px;width:100%;max-width:520px;max-height:100%;max-height:min(100%,calc(100dvh - 28px));overflow:auto;box-shadow:var(--shadow);padding:22px;display:flex;flex-direction:column;gap:16px}
 .modal.wide{max-width:760px}
 .mhead{display:flex;align-items:flex-start;gap:12px}
 .mhead h3{margin:0;font-size:21px;font-weight:800}
@@ -1209,7 +1213,7 @@ function paintClient(){
       '<div><button class="btn" type="submit">حفظ البيانات</button></div></form></details>'+
     '<div class="foot"><a class="btn good" href="'+(num?'https://wa.me/'+num+'?text='+encodeURIComponent(msg):'#')+'" target="_blank" rel="noopener" '+(num&&k.rem>0?'':'aria-disabled="true"')+'>تذكير واتساب</a>'+
       '<button class="btn" type="button" data-stmt>كشف حساب PDF</button>'+
-      '<button class="btn" type="button" data-lock>'+(c.locked?'🔓 فتح قفل الدين':'🔒 قفل الدين')+'</button><button class="btn danger sp" type="button" data-delclient>حذف العميل</button><button class="btn" type="button" data-close>إغلاق</button></div>';
+      '<button class="btn danger sp" type="button" data-delclient>حذف العميل</button><button class="btn" type="button" data-close>إغلاق</button></div>';
   var fTx=m.querySelector('#fTx');
   fTx.querySelectorAll('input[name=type]').forEach(function(r){r.addEventListener('change',function(){m.querySelector('#dueWrap').hidden=fTx.type.value!=='debt'})});
   var ce=m.querySelector('[data-canceledit]');if(ce)ce.addEventListener('click',function(){cm.edit=null;paintClient()});
@@ -1235,8 +1239,6 @@ function paintClient(){
     putClient(c.id,{no:c.no,name:name,phone:f.phone.value.trim(),cur:f.cur.value,note:c.note,kind:c.kind,createdAt:c.createdAt,locked:c.locked||0,lockBy:c.lockBy||''});
     afterChange();paintClient();toast('تم حفظ بيانات العميل');
   });
-  var lk=m.querySelector('[data-lock]');
-  if(lk)lk.addEventListener('click',function(){cm.edit=null;toggleLock(c.id)});
   m.querySelectorAll('[data-edittx]').forEach(function(b){b.addEventListener('click',function(){cm.edit=b.getAttribute('data-edittx');paintClient();var f=cm.m.querySelector('#fTx [name=amount]');if(f)f.focus()})});
   m.querySelectorAll('[data-deltx]').forEach(function(b){b.addEventListener('click',function(){
     var tid=b.getAttribute('data-deltx'),old=tdocs[tid];
