@@ -202,6 +202,11 @@ td.cen{text-align:center}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg input:checked+span{color:var(--head-ink)}
 .seg label:has(input:checked){background:var(--head);color:var(--head-ink)}
+.seg label:has(input[value=payment]){color:#1f7a46;background:rgba(31,122,70,.10)}
+.seg label:has(input[value=debt]){color:#b3261e;background:rgba(179,38,30,.10)}
+.seg label:has(input[value=payment]:checked){background:#1f7a46;color:#fff}
+.seg label:has(input[value=debt]:checked){background:#b3261e;color:#fff}
+.seg label:has(input[value=payment]:checked) span,.seg label:has(input[value=debt]:checked) span{color:#fff}
 .seg label:has(input:focus-visible){outline:2px solid #4aa3c4;outline-offset:-2px}
 .mtbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;max-height:340px}
 .mtbl{width:100%;border-collapse:collapse;font-size:13.5px}
