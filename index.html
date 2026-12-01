@@ -576,6 +576,9 @@ body.hide-amt .stat b,body.hide-amt .stat em,body.hide-amt .tbl td.num,body.hide
   ['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'].reduce(function(p,f){return p.then(function(){return loadScript(BASE+f)})},Promise.resolve())
   .then(function(){
     var app=firebase.initializeApp(cfg),auth=firebase.auth(),fs=firebase.firestore();window.__fbAuth=auth;
+    try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}
+    var kickAt=0;
+    window.__fbKick=function(){var n=Date.now();if(n-kickAt<8000)return;kickAt=n;try{fs.disableNetwork().then(function(){return fs.enableNetwork()}).catch(function(){})}catch(e){}};
     try{fs.enablePersistence({synchronizeTabs:true}).catch(function(){})}catch(e){}
     function signin(msg){
       panel('<h2 style="margin:0 0 6px">'+esc('نظام الديون')+'</h2><p style="opacity:.85;margin:0 0 10px">سجّل الدخول بحساب Google الخاص بك للوصول إلى بياناتك.</p>'+
@@ -751,11 +754,19 @@ function describeWrite(path,del,data){
 }
 function showFail(){}
 var pendT=null;
+var kickT=null;
+function kickNet(){if(pending>0&&navigator.onLine!==false&&window.__fbKick)window.__fbKick()}
 function pendCheck(){
   if(pending>0){
     if(!pendT)pendT=setTimeout(function(){pendT=null;if(pending>0&&typeof renderAll==='function'){renderAll();if(cm)paintClient()}},5200);
-  }else if(pendT){clearTimeout(pendT);pendT=null}
+    if(!kickT)kickT=setTimeout(function(){kickT=null;kickNet()},12000);
+  }else{
+    if(pendT){clearTimeout(pendT);pendT=null}
+    if(kickT){clearTimeout(kickT);kickT=null}
+  }
 }
+window.addEventListener('online',function(){setTimeout(kickNet,800)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kickNet,1200)});
 /* bubble shown above the item that is not saved yet */
 function nsOf(path){var o=overlay[path];if(!o||o.del||mode!=='db')return null;if(o.state==='failed')return 'bad';if(Date.now()-o.t>5000)return 'slow';return null}
 function nsBadge(path){
