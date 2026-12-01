@@ -87,7 +87,13 @@ body.bg-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .modal input.inp,.modal select.inp{max-width:100%;min-width:0;box-sizing:border-box}
 .modal input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;text-align:center}
 .jumpbar{margin:0 0 10px}.jumpsel{width:100%;font-weight:700}
+.lockn{display:block;margin-top:6px;background:#fdeceb;color:#b3261e;border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:normal;text-align:center}
+.lockn.ok{background:#e8f4ec;color:#1f7a46}
 .lockchip{font-size:15px;margin-inline-start:4px}
+.c-name{position:relative}
+.lockbtn{all:unset;cursor:pointer;position:absolute;left:6px;top:8px;width:38px;height:38px;border-radius:50%;text-align:center;line-height:38px;font-size:18px;background:rgba(120,135,150,.16)}
+.lockbtn.on{background:rgba(179,38,30,.16)}
+.c-name:has(.lockbtn){padding-left:52px!important}
 .lockmsg{background:#fff3cd;color:#664d03;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px}
 .modal.cm{overflow:hidden;gap:8px;padding:14px;height:min(100%,calc(100dvh - 28px))}
 .modal.cm>*{flex-shrink:0}
@@ -985,13 +991,13 @@ function renderTable(){
     var c=r.c,k=r.k;
     return '<tr class="r-'+k.status+'" data-id="'+c.id+'">'+
       '<td class="c-no"><span class="no">'+c.no+'</span></td>'+
-      '<td class="c-name" data-label="'+(isSup()?'اسم المورد':'اسم العميل')+'">'+nsClient(c)+'<button class="namebtn" type="button" data-act="view">'+esc(c.name)+'</button>'+(c.locked?'<span class="lockchip" title="مقفل">🔒</span>':'')+(c.phone?'<small>'+esc(c.phone)+'</small>'+qIcons(c):'')+'</td>'+
+      '<td class="c-name" data-label="'+(isSup()?'اسم المورد':'اسم العميل')+'">'+nsClient(c)+'<button class="namebtn" type="button" data-act="view">'+esc(c.name)+'</button>'+'<button class="lockbtn'+(c.locked?' on':'')+'" type="button" data-act="lock" aria-label="'+(c.locked?'فتح قفل الدين':'قفل الدين')+'">'+(c.locked?'🔒':'🔓')+'</button>'+(c.phone?'<small>'+esc(c.phone)+'</small>'+qIcons(c):'')+'</td>'+
       '<td class="num debt" data-label="إجمالي الدين">'+fm(k.ct,c.cur)+'</td>'+
       '<td class="num got" data-label="المبلغ المستلم">'+fm(k.cp,c.cur)+'</td>'+
       '<td class="cen" data-label="المتبقي"><span class="chip '+(k.rem>0?'chip-rem':'chip-ok')+'">'+fm(Math.max(0,k.rem),c.cur)+'</span></td>'+
-      '<td class="cen" data-label="مدة التأخير"><span class="pill p-'+k.status+'">'+delayText(k)+'</span>'+(k.due?'<small class="due">الاستحقاق '+showD(k.due)+'</small>':'')+'</td>'+
+      '<td class="cen" data-label="مدة التأخير"><span class="pill p-'+k.status+'">'+delayText(k)+'</span>'+(k.due?'<small class="due">الاستحقاق '+showD(k.due)+'</small>':'')+(c.locked?'<small class="lockn'+(k.rem>0?'':' ok')+'">🔒 '+(k.rem>0?'مقفل: لا دين جديد قبل السداد الكامل':'مقفول — سُدّد المبلغ، يمكن إضافة دين')+'</small>':'')+'</td>'+
       '<td class="c-note" data-label="الملاحظات"><textarea data-note rows="2" placeholder="ملاحظات..." aria-label="ملاحظات '+esc(c.name)+'">'+esc(c.note)+'</textarea></td>'+
-      '<td class="c-act"><button class="mini debt" type="button" data-act="debt"'+(c.locked?' disabled':'')+'>'+(isSup()?'+ مشتريات':'+ دين')+'</button><button class="mini pay" type="button" data-act="pay"'+(k.rem>0&&!c.locked?'':' disabled')+'>'+(isSup()?'+ سددت':'استلام دفعة/تسديد')+'</button><button class="mini" type="button" data-act="view">السجل</button><button class="mini del" type="button" data-act="del">حذف</button></td>'+
+      '<td class="c-act"><button class="mini debt" type="button" data-act="debt"'+(c.locked&&k.rem>0?' disabled':'')+'>'+(isSup()?'+ مشتريات':'+ دين')+'</button><button class="mini pay" type="button" data-act="pay"'+(k.rem>0?'':' disabled')+'>'+(isSup()?'+ سددت':'استلام دفعة/تسديد')+'</button><button class="mini" type="button" data-act="view">السجل</button><button class="mini del" type="button" data-act="del">حذف</button></td>'+
     '</tr>';
   }).join('');
 }
@@ -1059,6 +1065,14 @@ function renderAll(){
 
 /* ---------- modals ---------- */
 var layer=$('#layer'), stack=[], toastT=null;
+function debtBlocked(c){return !!c.locked&&calc(c).rem>0}
+function toggleLock(id){
+  var cd=cdocs[id];if(!cd)return;
+  var on=!cd.locked;
+  putClient(id,Object.assign({},cd,{locked:on?Date.now():0,lockBy:on?me():''}));
+  afterChange();if(cm&&cm.id===id)paintClient();
+  toast(on?'🔒 قُفل الدين: لا دين جديد قبل التسديد الكامل':'🔓 تم فتح القفل');
+}
 function toast(msg,act){
   var t=$('#toast');t.textContent='';
   var s=document.createElement('span');s.textContent=msg;t.appendChild(s);
@@ -1173,8 +1187,8 @@ function paintClient(){
     '<div class="mhead"><div>'+nsBadge('clients/'+c.id)+'<h3>'+esc(c.name)+(c.locked?' <span class="lockchip">🔒</span>':'')+'</h3>'+(c.phone?'<small>'+esc(c.phone)+'</small>':'')+'</div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="mini-stats"><div><span>إجمالي الدين</span><b class="t-debt">'+fm(k.ct,c.cur)+'</b></div><div><span>المستلم</span><b class="t-pay">'+fm(k.cp,c.cur)+'</b></div><div><span>المتبقي</span><b style="color:var(--rem)">'+fm(Math.max(0,k.rem),c.cur)+'</b></div></div>'+
     '<div><span class="pill p-'+k.status+'">'+(k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعد الاستحقاق':'متأخر '+k.delay+' يوم')+'</span>'+(k.due?' <small class="due" style="display:inline">أقرب استحقاق '+showD(k.due)+'</small>':'')+'</div>'+
-    (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+'. لا يمكن إضافة أو تعديل أو حذف حركات حتى تفتح القفل.</div>':'')+
-    '<form id="fTx" class="sec" novalidate'+(c.locked?' hidden':'')+'><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
+    (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+(debtBlocked(c)?': لا يمكن إضافة دين جديد حتى يُسدَّد المتبقي ('+fm(calc(c).rem,c.cur)+') بالكامل. التسديد متاح.':'. تم التسديد كاملاً، يمكن إضافة دين.')+'</div>':'')+
+    '<form id="fTx" class="sec" novalidate><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
       '<div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(isDebt?'':' checked')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div>'+
       '<div class="grid2"><label class="field">المبلغ<input class="inp" name="amount" inputmode="numeric" placeholder="0" data-first value="'+(ed?money(ed.amount):'')+'"></label>'+
       '<label class="field">التاريخ<input class="inp" type="date" name="date" value="'+(ed?esc(ed.date):t)+'"></label>'+
@@ -1184,7 +1198,7 @@ function paintClient(){
       '<div class="foot"><button class="btn solid" type="submit">'+(ed?'حفظ التعديل':'حفظ الحركة')+'</button>'+(ed?'<button class="btn" type="button" data-canceledit>إلغاء التعديل</button>':'')+'</div></form>'+
     '<div class="sec logsec"><h4>سجل الحركات ('+txs.length+')</h4>'+
       (txs.length?'<div class="mtbl-wrap"><table class="mtbl"><thead><tr><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>الاستحقاق</th><th>بواسطة</th><th>ملاحظة</th><th></th></tr></thead><tbody>'+
-        txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id);return (nb?'<tr class="nsrow"><td colspan="7">'+nb+'</td></tr>':'')+'<tr><td>'+dtCell(x)+'</td><td class="'+(p?'t-pay':'t-debt')+'">'+(p?'دفعة':'دين')+'</td><td class="m '+(p?'t-pay':'t-debt')+'">'+fm(x.amount,c.cur)+'</td><td>'+(p?'—':showD(x.due||addDays(x.date,S().termDays)))+'</td><td>'+esc(byName(x)||'—')+'</td><td>'+esc(x.note)+'</td><td style="white-space:nowrap">'+(c.locked?'🔒':'<button class="btn" type="button" data-edittx="'+x.id+'" style="padding:2px 10px">تعديل</button> <button class="btn danger" type="button" data-deltx="'+x.id+'" style="padding:2px 10px">حذف</button>')+'</td></tr>'}).join('')+
+        txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id);return (nb?'<tr class="nsrow"><td colspan="7">'+nb+'</td></tr>':'')+'<tr><td>'+dtCell(x)+'</td><td class="'+(p?'t-pay':'t-debt')+'">'+(p?'دفعة':'دين')+'</td><td class="m '+(p?'t-pay':'t-debt')+'">'+fm(x.amount,c.cur)+'</td><td>'+(p?'—':showD(x.due||addDays(x.date,S().termDays)))+'</td><td>'+esc(byName(x)||'—')+'</td><td>'+esc(x.note)+'</td><td style="white-space:nowrap">'+'<button class="btn" type="button" data-edittx="'+x.id+'" style="padding:2px 10px">تعديل</button> <button class="btn danger" type="button" data-deltx="'+x.id+'" style="padding:2px 10px">حذف</button>'+'</td></tr>'}).join('')+
       '</tbody></table></div>':'<div class="msgbox">لا توجد حركات مسجلة لهذا العميل.</div>')+
     '</div>'+
     '<details class="edit"><summary>تعديل بيانات العميل</summary><form id="fEdit" class="sec" novalidate>'+
@@ -1200,9 +1214,10 @@ function paintClient(){
   fTx.querySelectorAll('input[name=type]').forEach(function(r){r.addEventListener('change',function(){m.querySelector('#dueWrap').hidden=fTx.type.value!=='debt'})});
   var ce=m.querySelector('[data-canceledit]');if(ce)ce.addEventListener('click',function(){cm.edit=null;paintClient()});
   fTx.addEventListener('submit',function(e){
-    e.preventDefault();if(c.locked)return;
+    e.preventDefault();
     var f=e.target,type=f.type.value,amt=parseAmt(f.amount.value),err=m.querySelector('#eTx');
     if(!(amt>0)){err.textContent='اكتب مبلغاً صحيحاً أكبر من صفر.';return}
+    if(type==='debt'&&(!ed||ed.type!=='debt')&&debtBlocked(c)){err.textContent='🔒 الدين مقفل: سدّد المتبقي ('+fm(calc(c).rem,c.cur)+') كاملاً قبل إضافة دين جديد.';return}
     var others=c.txs.filter(function(x){return !ed||x.id!==ed.id});
     var tot=0,pd=0;others.forEach(function(x){if(x.type==='payment')pd+=x.amount;else tot+=x.amount});
     if(type==='payment'&&pd+amt>tot){err.textContent='المبلغ أكبر من المتبقي ('+fm(Math.max(0,tot-pd),c.cur)+').';return}
@@ -1221,12 +1236,7 @@ function paintClient(){
     afterChange();paintClient();toast('تم حفظ بيانات العميل');
   });
   var lk=m.querySelector('[data-lock]');
-  if(lk)lk.addEventListener('click',function(){
-    var cd=cdocs[c.id];if(!cd)return;
-    var on=!c.locked;
-    putClient(c.id,Object.assign({},cd,{locked:on?Date.now():0,lockBy:on?me():''}));
-    cm.edit=null;afterChange();paintClient();toast(on?'🔒 تم قفل الدين':'🔓 تم فتح القفل');
-  });
+  if(lk)lk.addEventListener('click',function(){cm.edit=null;toggleLock(c.id)});
   m.querySelectorAll('[data-edittx]').forEach(function(b){b.addEventListener('click',function(){cm.edit=b.getAttribute('data-edittx');paintClient();var f=cm.m.querySelector('#fTx [name=amount]');if(f)f.focus()})});
   m.querySelectorAll('[data-deltx]').forEach(function(b){b.addEventListener('click',function(){
     var tid=b.getAttribute('data-deltx'),old=tdocs[tid];
@@ -1241,7 +1251,6 @@ function paintClient(){
 }
 function delClient(id){
   var c=getClient(id);if(!c)return;
-  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
   confirmBox('نقل <b>'+esc(c.name)+'</b> وكل حركاته إلى المحذوفات؟ تستطيع استرجاعه من هناك.','نقل إلى المحذوفات',true).then(function(ok){
     if(!ok)return;
     var cdoc=cdocs[id];
@@ -1289,7 +1298,6 @@ function openTrash(){
 /* ---------- quick payment ---------- */
 function openPay(id){
   var c=getClient(id);if(!c)return;
-  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
   var k=calc(c);
   if(k.rem<=0){toast('هذا العميل مسدد بالكامل');return}
   var o=openModal('<div class="mhead"><div><h3>استلام دفعة / تسديد</h3><small style="direction:rtl;text-align:right">'+esc(c.name)+'</small></div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
@@ -1322,7 +1330,7 @@ function openPay(id){
 /* ---------- quick new debt ---------- */
 function openDebt(id){
   var c=getClient(id);if(!c)return;
-  if(c.locked){toast('🔒 العميل مقفل. افتح القفل أولاً');return}
+  if(debtBlocked(c)){toast('🔒 الدين مقفل: سدّد المتبقي كاملاً قبل إضافة دين جديد');return}
   var k=calc(c),t=today();
   var o=openModal('<div class="mhead"><div><h3>إضافة دين جديد</h3><small style="direction:rtl;text-align:right">'+esc(c.name)+'</small></div><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="mini-stats"><div><span>إجمالي الدين</span><b class="t-debt">'+fm(k.ct,c.cur)+'</b></div><div><span>المستلم</span><b class="t-pay">'+fm(k.cp,c.cur)+'</b></div><div><span>المتبقي</span><b style="color:var(--rem)">'+fm(Math.max(0,k.rem),c.cur)+'</b></div></div>'+
@@ -1948,6 +1956,7 @@ rowsEl.addEventListener('click',function(e){
   var act=b.getAttribute('data-act');
   if(act==='copy'){var ph=b.getAttribute('data-ph');try{navigator.clipboard.writeText(ph).then(function(){toast('تم نسخ الرقم')},function(){showCopy('الرقم',ph)})}catch(x){showCopy('الرقم',ph)}return}
   if(act==='del'){delClient(id);return}
+  if(act==='lock'){toggleLock(id);return}
   if(act==='view')openClient(id);else if(act==='pay')openPay(id);else if(act==='debt')openDebt(id);
 });
 var noteTimers={};
