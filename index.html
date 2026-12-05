@@ -223,8 +223,10 @@ td.cen{text-align:center}
 .seg label:has(input:checked){background:var(--head);color:var(--head-ink)}
 .seg label:has(input[value=payment]){color:#1f7a46;background:rgba(31,122,70,.10)}
 .seg label:has(input[value=debt]){color:#b3261e;background:rgba(179,38,30,.10)}
-.seg label:has(input[value=payment]:checked){background:#1f7a46;color:#fff}
-.seg label:has(input[value=debt]:checked){background:#b3261e;color:#fff}
+.seg label:has(input[value=payment]:checked){background:#16a05a;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55);font-size:15px}
+.seg label:has(input[value=debt]:checked){background:#e0261c;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55);font-size:15px}
+.seg label{transition:background .12s,transform .08s}.seg label:active{transform:scale(.96)}
+.modal .seg label{padding:9px 18px}
 .seg label:has(input[value=payment]:checked) span,.seg label:has(input[value=debt]:checked) span{color:#fff}
 .seg label:has(input:focus-visible){outline:2px solid #4aa3c4;outline-offset:-2px}
 .mtbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;max-height:340px}
@@ -1216,7 +1218,7 @@ function paintClient(){
     '<div><span class="pill p-'+k.status+'">'+(k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعد الاستحقاق':'متأخر '+k.delay+' يوم')+'</span>'+(k.due?' <small class="due" style="display:inline">أقرب استحقاق '+showD(k.due)+'</small>':'')+'</div>'+
     (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+(debtBlocked(c)?': لا يمكن إضافة دين جديد حتى يُسدَّد المتبقي ('+fm(calc(c).rem,c.cur)+') بالكامل. التسديد متاح.':'. تم التسديد كاملاً، يمكن إضافة دين.')+'</div>':'')+
     '<form id="fTx" class="sec" novalidate><h4>'+(ed?'تعديل حركة':'تسجيل حركة')+'</h4>'+
-      '<div class="segrow"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(isDebt?'':' checked')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div><button class="mini-edit" type="button" data-editc>✏️ تعديل العميل</button></div>'+
+      '<div class="segrow"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(ed&&!isDebt?' checked':'')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div><button class="mini-edit" type="button" data-editc>✏️ تعديل العميل</button></div>'+
       '<div class="grid2"><label class="field">المبلغ<input class="inp" name="amount" inputmode="numeric" placeholder="0" data-first value="'+(ed?money(ed.amount):'')+'"></label>'+
       '<label class="field">التاريخ<input class="inp" type="date" name="date" value="'+(ed?esc(ed.date):t)+'"></label>'+
       '<label class="field" id="dueWrap"'+(isDebt?'':' hidden')+'>موعد الاستحقاق<input class="inp" type="date" name="due" value="'+(ed&&ed.due?esc(ed.due):addDays(t,S().termDays))+'"></label>'+
@@ -1243,6 +1245,7 @@ function paintClient(){
   fTx.addEventListener('submit',function(e){
     e.preventDefault();
     var f=e.target,type=f.type.value,amt=parseAmt(f.amount.value),err=m.querySelector('#eTx');
+    if(!type){err.textContent='اضغط أولاً على «دين إضافي» أو «دفعة مستلمة».';return}
     if(!(amt>0)){err.textContent='اكتب مبلغاً صحيحاً أكبر من صفر.';return}
     if(type==='debt'&&(!ed||ed.type!=='debt')&&debtBlocked(c)){err.textContent='🔒 الدين مقفل: سدّد المتبقي ('+fm(calc(c).rem,c.cur)+') كاملاً قبل إضافة دين جديد.';return}
     var others=c.txs.filter(function(x){return !ed||x.id!==ed.id});
@@ -1800,19 +1803,45 @@ function makePdf(){
   }).then(function(blob){saveFile('debts-report-'+today()+'.pdf',blob,'التقرير')}).catch(function(){toast('تعذر إنشاء التقرير')});
 }
 function makeStatement(c){
-  var k=calc(c),bal=0;
-  toast('جارٍ إنشاء كشف الحساب…');
-  var rows=c.txs.map(function(x){
-    var d=x.type==='debt';bal+=d?x.amount:-x.amount;
-    return {tint:d?'#ffffff':'#edf8f2',cells:[dtText(x),(d?'دين':'دفعة')+(x.note?' — '+x.note:''),d?fm(x.amount,c.cur):'',d?'':fm(x.amount,c.cur),fm(bal,c.cur),byName(x)],colors:['#64788a','#13283b','#a3352b','#1d7a4b','#13283b','#64788a']};
+  if(!c.txs.length){toast('لا توجد حركات لهذا العميل');return}
+  var first=c.txs[0].date,t=today();
+  var o=openModal('<div class="mhead"><h3>كشف حساب PDF</h3><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
+    '<div class="sec"><div class="seg" role="radiogroup" aria-label="الفترة" style="align-self:stretch"><label style="flex:1;text-align:center"><input type="radio" name="rng" value="all" checked><span>كل التواريخ</span></label><label style="flex:1;text-align:center"><input type="radio" name="rng" value="range"><span>من تاريخ إلى تاريخ</span></label></div>'+
+    '<div class="grid2" id="rngBox" hidden><label class="field">من تاريخ<input class="inp" type="date" name="from" value="'+first+'"></label><label class="field">إلى تاريخ<input class="inp" type="date" name="to" value="'+t+'"></label></div>'+
+    '<div class="err" id="rngErr" role="alert"></div></div>'+
+    '<div class="foot"><button class="btn solid" type="button" data-stgo data-first>إنشاء الكشف</button><button class="btn" type="button" data-close>إلغاء</button></div>');
+  var m=o.m,box=m.querySelector('#rngBox');
+  m.querySelectorAll('[name=rng]').forEach(function(r){r.addEventListener('change',function(){box.hidden=m.querySelector('[name=rng]:checked').value!=='range'})});
+  m.querySelector('[data-stgo]').addEventListener('click',function(){
+    var range=m.querySelector('[name=rng]:checked').value==='range',from='',to='';
+    if(range){
+      from=m.querySelector('[name=from]').value;to=m.querySelector('[name=to]').value;
+      if(!validDate(from)||!validDate(to)){m.querySelector('#rngErr').textContent='اختر التاريخين.';return}
+      if(from>to){m.querySelector('#rngErr').textContent='تاريخ البداية بعد تاريخ النهاية.';return}
+    }
+    closeOv(o.ov);runStatement(c,range?from:'',range?to:'');
   });
-  if(!rows.length){toast('لا توجد حركات لهذا العميل');return}
+}
+function runStatement(c,from,to){
+  var k=calc(c),bal=0,opening=0,pd=0,pp=0;
+  toast('جارٍ إنشاء كشف الحساب…');
+  var rows=[];
+  c.txs.forEach(function(x){
+    var d=x.type==='debt';bal+=d?x.amount:-x.amount;
+    if(from&&x.date<from){opening=bal;return}
+    if(to&&x.date>to)return;
+    if(d)pd+=x.amount;else pp+=x.amount;
+    rows.push({tint:d?'#ffffff':'#edf8f2',cells:[dtText(x),(d?'دين':'دفعة')+(x.note?' — '+x.note:''),d?fm(x.amount,c.cur):'',d?'':fm(x.amount,c.cur),fm(bal,c.cur),byName(x)],colors:['#64788a','#13283b','#a3352b','#1d7a4b','#13283b','#64788a']});
+  });
+  if(from&&opening!==0)rows.unshift({tint:'#f4f7fa',cells:['قبل '+showD(from),'رصيد سابق','','',fm(opening,c.cur),''],colors:['#64788a','#64788a','#a3352b','#1d7a4b','#13283b','#64788a']});
+  if(!rows.length){toast('لا توجد حركات ضمن هذه الفترة');return}
+  var period=from?'من '+showD(from)+' إلى '+showD(to):'كل التواريخ';
   buildReport({
-    title:'كشف حساب — '+c.name,sub:showD(today())+(c.phone?'  ·  '+c.phone:''),
-    stats:[['إجمالي الدين',fm(k.total,c.cur),'#a3352b'],['المستلم',fm(k.paid,c.cur),'#1d7a4b'],['المتبقي',fm(Math.max(0,k.rem),c.cur),'#9a4a14'],['الحالة',k.status==='paid'?'مسدد':k.delay===0?'لم يحل موعده':'متأخر '+k.delay+' يوم',k.status==='late'?'#a3352b':'#13283b']],
+    title:'كشف حساب — '+c.name,sub:period+'  ·  '+showD(today())+(c.phone?'  ·  '+c.phone:''),
+    stats:from?[['دين الفترة',fm(pd,c.cur),'#a3352b'],['مستلم الفترة',fm(pp,c.cur),'#1d7a4b'],['الرصيد بنهاية الفترة',fm(bal,c.cur),'#9a4a14'],['المتبقي حالياً',fm(Math.max(0,k.rem),c.cur),'#13283b']]:[['إجمالي الدين',fm(k.total,c.cur),'#a3352b'],['المستلم',fm(k.paid,c.cur),'#1d7a4b'],['المتبقي',fm(Math.max(0,k.rem),c.cur),'#9a4a14'],['الحالة',k.status==='paid'?'مسدد':k.delay===0?'لم يحل موعده':'متأخر '+k.delay+' يوم',k.status==='late'?'#a3352b':'#13283b']],
     cols:[{w:250,h:'التاريخ والوقت',a:'r'},{w:270,h:'البيان',a:'r'},{w:160,h:'دين',a:'c'},{w:160,h:'دفعة',a:'c'},{w:160,h:'الرصيد',a:'c'},{w:120,h:'بواسطة',a:'r'}],
     rows:rows,total:null
-  }).then(function(blob){saveFile('statement-'+c.no+'-'+today()+'.pdf',blob,'كشف الحساب')}).catch(function(){toast('تعذر إنشاء كشف الحساب')});
+  }).then(function(blob){saveFile('statement-'+c.no+'-'+(from?from+'_'+to:today())+'.pdf',blob,'كشف الحساب')}).catch(function(){toast('تعذر إنشاء كشف الحساب')});
 }
 
 /* ---------- voice / typed command ---------- */
