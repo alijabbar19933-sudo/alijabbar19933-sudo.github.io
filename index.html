@@ -1429,14 +1429,17 @@ function allTxs(){
   return out;
 }
 function openTxs(){
-  var f={type:'all',q:''};
+  var f={type:'all',q:'',range:false,from:'',to:''};
   var o=openModal('<div class="mhead"><h3>الحركات المالية</h3><button class="x" type="button" data-close aria-label="إغلاق">×</button></div>'+
     '<div class="grid2"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="t" value="all" checked><span>الكل</span></label><label><input type="radio" name="t" value="payment"><span>الدفعات</span></label><label><input type="radio" name="t" value="debt"><span>الديون</span></label></div>'+
     '<span class="qw"><input class="inp" id="txq" type="search" placeholder="ابحث باسم العميل..." aria-label="بحث"><button class="qx" type="button" hidden aria-label="مسح البحث">×</button></span></div>'+
+    '<div class="sec"><div class="seg" role="radiogroup" aria-label="الفترة" style="align-self:stretch"><label style="flex:1;text-align:center"><input type="radio" name="drng" value="all" checked><span>كل التواريخ</span></label><label style="flex:1;text-align:center"><input type="radio" name="drng" value="range"><span>من تاريخ إلى تاريخ</span></label></div>'+
+    '<div class="grid2" id="txRange" hidden><label class="field">من تاريخ<input class="inp" type="date" name="dfrom"></label><label class="field">إلى تاريخ<input class="inp" type="date" name="dto"></label></div>'+
+    '<div class="err" id="txRangeErr" role="alert"></div></div>'+
     '<div id="txBody"></div><div class="foot"><button class="btn" type="button" id="txPdf">تصدير PDF</button><button class="btn sp" type="button" data-close>إغلاق</button></div>','wide');
   var shown=[];
   function paint(){
-    var list=allTxs().filter(function(r){return (f.type==='all'||r.x.type===f.type)&&(!f.q||r.c.name.toLowerCase().indexOf(f.q)>=0)});
+    var list=allTxs().filter(function(r){return (f.type==='all'||r.x.type===f.type)&&(!f.q||r.c.name.toLowerCase().indexOf(f.q)>=0)&&(!f.range||(r.x.date>=f.from&&r.x.date<=f.to))});
     shown=list;
     var sm={IQD:[0,0],USD:[0,0]};list.forEach(function(r){sm[r.c.cur][r.x.type==='payment'?0:1]+=r.x.amount});
     function line(i){return money(sm.IQD[i])+(sm.USD[i]?' + $'+money(sm.USD[i]):'')}
@@ -1448,13 +1451,24 @@ function openTxs(){
   }
   o.m.querySelectorAll('input[name=t]').forEach(function(r){r.addEventListener('change',function(){f.type=r.value;paint()})});
   o.m.querySelector('#txq').addEventListener('input',function(e){f.q=e.target.value.trim().toLowerCase();paint()});
+  var rbox=o.m.querySelector('#txRange'),rerr=o.m.querySelector('#txRangeErr'),dfrom=o.m.querySelector('[name=dfrom]'),dto=o.m.querySelector('[name=dto]');
+  (function(){var all=allTxs();dto.value=today();dfrom.value=all.length?all[all.length-1].x.date:today()})();
+  function applyRange(){
+    rerr.textContent='';
+    if(!f.range){paint();return}
+    if(!validDate(dfrom.value)||!validDate(dto.value)){rerr.textContent='اختر التاريخين.';return}
+    if(dfrom.value>dto.value){rerr.textContent='تاريخ البداية بعد تاريخ النهاية.';return}
+    f.from=dfrom.value;f.to=dto.value;paint();
+  }
+  o.m.querySelectorAll('[name=drng]').forEach(function(r){r.addEventListener('change',function(){f.range=o.m.querySelector('[name=drng]:checked').value==='range';rbox.hidden=!f.range;applyRange()})});
+  dfrom.addEventListener('change',applyRange);dto.addEventListener('change',applyRange);
   o.m.querySelector('#txPdf').addEventListener('click',function(){
     if(!shown.length){toast('لا توجد حركات لتصديرها');return}
     toast('جارٍ إنشاء ملف PDF…');
     var sm={IQD:[0,0],USD:[0,0]};shown.forEach(function(r){sm[r.c.cur][r.x.type==='payment'?0:1]+=r.x.amount});
     function line(i){return money(sm.IQD[i])+(sm.USD[i]?' + $'+money(sm.USD[i]):'')}
     buildReport({
-      title:'نظام الديون — الحركات المالية',
+      title:'نظام الديون — الحركات المالية',sub:f.range?'من '+showD(f.from)+' إلى '+showD(f.to):'كل التواريخ',
       stats:[['عدد الحركات',String(shown.length),'#13283b'],['إجمالي المستلم',line(0),'#1d7a4b'],['إجمالي الديون',line(1),'#a3352b']],
       cols:[{w:250,h:'التاريخ والوقت',a:'r'},{w:230,h:'الاسم',a:'r'},{w:150,h:'النوع',a:'c'},{w:190,h:'المبلغ',a:'c'},{w:140,h:'بواسطة',a:'r'},{w:160,h:'ملاحظة',a:'r'}],
       rows:shown.map(function(r){var p=r.x.type==='payment';return {tint:p?'#edf8f2':'#ffffff',cells:[dtText(r.x),r.c.name,p?'استلام/تسديد':'دين',fm(r.x.amount,r.c.cur),byName(r.x),r.x.note||''],colors:['#64788a','#13283b',p?'#1d7a4b':'#a3352b',p?'#1d7a4b':'#a3352b','#13283b','#64788a']}}),
