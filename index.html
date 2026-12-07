@@ -806,9 +806,28 @@ function writeError(e,what){
     :code==='unauthenticated'?'انتهت جلسة الدخول. سجّل الخروج ثم ادخل من جديد'
     :code==='resource-exhausted'?'انتهت الحصة اليومية المجانية في Firebase، ستعود غداً'
     :code==='unavailable'||code==='deadline-exceeded'?'لا يوجد اتصال بالسيرفر. سيُحفظ التغيير عند عودة الإنترنت'
-    :'تعذر حفظ التغييرات، حاول مرة أخرى'+(code?' ('+code+')':'');
+    :'تعذر حفظ التغييرات، حاول مرة أخرى'+(code?' ('+code+(code==='failed-precondition'&&e&&e.message?': '+String(e.message).replace(/https?:\/\/\S+/g,'').slice(0,80):'')+')':'');
   try{console.error('write failed',e)}catch(x){}
   toast(msg);return msg;
+}
+/* when the local store gets stuck (common on iPhone after the app sat in the background) keep the unsaved changes, reload once and replay them */
+var OUTBOX='ledger-outbox';
+function recoverReload(e){
+  var code=String(e&&e.code||'').replace('firestore/','');
+  if(code!=='failed-precondition'||!window.__fbKick||mode!=='db')return false;
+  try{
+    var t=+sessionStorage.getItem('ledger-rl')||0;if(Date.now()-t<30000)return false;
+    var a=[];Object.keys(overlay).forEach(function(p){var o=overlay[p];if(o&&o.state!=='x')a.push({path:p,del:!!o.del,data:o.del?null:o.data})});
+    if(!a.length)return false;
+    localStorage.setItem(OUTBOX,JSON.stringify(a));sessionStorage.setItem('ledger-rl',String(Date.now()));
+  }catch(x){return false}
+  toast('جارٍ إعادة الاتصال لحفظ التغيير…');setTimeout(function(){location.reload()},700);return true;
+}
+function replayOutbox(){
+  var a=[];try{a=JSON.parse(localStorage.getItem(OUTBOX)||'[]');localStorage.removeItem(OUTBOX)}catch(x){}
+  if(!a.length||mode!=='db')return;
+  a.forEach(function(x){writeDoc(x.path,x.del,x.data)});
+  toast('أُعيد حفظ '+a.length+' تغيير لم يُحفظ');
 }
 /* write one document; the change shows at once and is kept until the store confirms it */
 function writeDoc(path,del,data,prevDoc){
@@ -823,6 +842,7 @@ function writeDoc(path,del,data,prevDoc){
   return next.then(function(){
     if(overlay[path]===token){delete overlay[path];try{renderAll();if(cm)paintClient()}catch(x){}}
   },function(e){
+    if(recoverReload(e))return;
     var why=writeError(e,describeWrite(path,del,data));
     if(overlay[path]===token){if(del)delete overlay[path];else{token.state='failed';token.why=why}}
     setSync('error');
@@ -869,7 +889,7 @@ function startDb(){
   function mark(k,fromCache){
     if(fromCache)return;
     got[k]=1;
-    if(got.c&&got.t&&got.s){clearTimeout(timer);$('#banner').innerHTML='';if(!loaded){loaded=true;renderAll();autoBackup()}}
+    if(got.c&&got.t&&got.s){clearTimeout(timer);$('#banner').innerHTML='';if(!loaded){loaded=true;renderAll();autoBackup();setTimeout(replayOutbox,400)}}
   }
   function onErr(){clearTimeout(timer);loaded=true;$('#banner').innerHTML='<div class="banner">انقطع الاتصال بالتخزين. أعد فتح الصفحة لمتابعة الحفظ.</div>';renderAll()}
   db.collection('clients').onSnapshot(function(snap){
