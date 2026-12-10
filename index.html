@@ -1470,14 +1470,16 @@ function openTxs(){
     var net=sm.IQD[1]-sm.IQD[0];
     var rows=[],lastM='',cnt=0,mon={};
     shown.forEach(function(r){var mk=String(r.x.date).slice(0,7);mon[mk]=mon[mk]||{d:0,p:0};mon[mk][r.x.type==='payment'?'p':'d']+=r.x.amount});
+    function sumR(mk){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+money(m.d)+'  ·  تسديد: '+money(m.p)}}
     shown.forEach(function(r){
       var x=r.x,p=x.type==='payment',mk=String(x.date).slice(0,7);
-      if(mk!==lastM){lastM=mk;var m=mon[mk];rows.push({band:true,label:monthLabel(x.date),label2:'دين: '+money(m.d)+'   ·   تسديد: '+money(m.p)})}
+      if(mk!==lastM){if(lastM)rows.push(sumR(lastM));lastM=mk;rows.push({band:true,label:monthLabel(x.date)})}
       cnt++;var rem=Math.max(0,calc(r.c).rem);
       rows.push({tint:p?'#f0faf4':'#fff6f5',
         cells:[String(cnt),[showD(x.date),timeOf(x)],[r.c.name,x.note||''],p?'—':fm(x.amount,r.c.cur),p?fm(x.amount,r.c.cur):'—',fm(rem,r.c.cur),byName(x)],
         colors:['#64788a','#13283b','#13283b',p?'#c3ccd4':'#a3352b',p?'#1d7a4b':'#c3ccd4',rem>0?'#9a4a14':'#1d7a4b','#64788a'],bold:[0,1,1,1,1,1,0]});
     });
+    if(lastM)rows.push(sumR(lastM));
     buildReport({
       title:'نظام الديون — كشف الحركات المالية',sub:f.range?'من '+showD(f.from)+' إلى '+showD(f.to):'كل التواريخ',
       stats:[['عدد الحركات',String(shown.length),'#13283b'],['إجمالي الديون',line(1),'#a3352b'],['إجمالي التسديد',line(0),'#1d7a4b'],['الفرق (دين − تسديد)',money(net)+(sm.USD[0]||sm.USD[1]?' + $'+money(sm.USD[1]-sm.USD[0]):''),net>0?'#9a4a14':'#1d7a4b']],
@@ -1829,10 +1831,10 @@ function buildReport(o){
     o.rows.forEach(function(r){
       if(r.band){
         if(y+54>H-110)newPage(false);
-        ctx.fillStyle=r.band==='open'?'#fff4d6':'#e4ebf2';ctx.fillRect(M,y,TW,52);
+        ctx.fillStyle=r.band==='open'?'#fff4d6':r.band==='sum'?'#f3e3a8':'#e4ebf2';ctx.fillRect(M,y,TW,52);
         ctx.strokeStyle='#cfd9e3';ctx.lineWidth=1.5;ctx.strokeRect(M,y,TW,52);
-        txt(r.label,W-M-18,y+27,800,24,'#13283b','right',TW*0.55);
-        if(r.label2)txt(r.label2,M+18,y+27,700,22,'#3b4f61','left',TW*0.45);
+        txt(r.label,W-M-18,y+27,800,24,'#13283b','right',r.label2?TW*0.3:TW*0.9);
+        if(r.label2)txt(r.label2,M+18,y+27,700,22,'#13283b','left',TW*0.66);
         y+=52;return;
       }
       if(y+RH>H-110)newPage(false);
@@ -1934,11 +1936,13 @@ function runStatement(c,from,to){
     list.push({x:x,bal:bal,d:d,mk:mk});
   });
   if(!list.length){toast('لا توجد حركات ضمن هذه الفترة');return}
-  var rows=[],lastM='';
+  var rows=[],lastM='',lastBal=0;
+  function sumRow(mk,bb){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+fm(m.d,cur)+'  ·  تسديد: '+fm(m.p,cur)+'  ·  المتبقي نهاية الشهر: '+(bb<0?'-'+fm(-bb,cur):fm(bb,cur))}}
   if(from)rows.push({band:'open',label:'رصيد سابق قبل '+showD(from),label2:'المتبقي: '+fm(opening,cur)});
   list.forEach(function(r){
     var x=r.x,d=r.d;
-    if(r.mk!==lastM){lastM=r.mk;var m=mon[r.mk];rows.push({band:true,label:monthLabel(x.date),label2:'دين الشهر: '+fm(m.d,cur)+'   ·   تسديد الشهر: '+fm(m.p,cur)})}
+    if(r.mk!==lastM){if(lastM)rows.push(sumRow(lastM,lastBal));lastM=r.mk;rows.push({band:true,label:monthLabel(x.date)})}
+    lastBal=r.bal;
     n++;
     var sub=(x.note?x.note:'')+(d&&x.due?(x.note?'  ·  ':'')+'استحقاق '+showD(x.due):'');
     rows.push({tint:d?'#fff6f5':'#f0faf4',
@@ -1946,6 +1950,7 @@ function runStatement(c,from,to){
       colors:['#64788a',d?'#a3352b':'#1d7a4b',d?'#a3352b':'#1d7a4b',d?'#a3352b':'#c3ccd4',d?'#c3ccd4':'#1d7a4b',r.bal<=0?'#1d7a4b':'#13283b','#64788a'],
       bold:[0,1,1,1,1,1,0]});
   });
+  rows.push(sumRow(lastM,lastBal));
   var period=from?'من '+showD(from)+' إلى '+showD(to):'كل التواريخ';
   var stats=from?[['دين الفترة',fm(pd,cur),'#a3352b'],['تسديد الفترة',fm(pp,cur),'#1d7a4b'],['المتبقي نهاية الفترة',fm(bal,cur),'#9a4a14'],['المتبقي حالياً',fm(Math.max(0,k.rem),cur),'#13283b']]
     :[['إجمالي الدين',fm(k.total,cur),'#a3352b'],['إجمالي المستلم',fm(k.paid,cur),'#1d7a4b'],['المتبقي على العميل',fm(Math.max(0,k.rem),cur),'#9a4a14'],['الحالة',k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعده':'متأخر '+k.delay+' يوم',k.status==='late'?'#a3352b':'#13283b']];
