@@ -1470,7 +1470,7 @@ function openTxs(){
     var net=sm.IQD[1]-sm.IQD[0];
     var rows=[],lastM='',cnt=0,mon={};
     shown.forEach(function(r){var mk=String(r.x.date).slice(0,7);mon[mk]=mon[mk]||{d:0,p:0};mon[mk][r.x.type==='payment'?'p':'d']+=r.x.amount});
-    function sumR(mk){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+money(m.d)+'  ·  تسديد: '+money(m.p)}}
+    function sumR(mk){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+money(m.d)+''}}
     shown.forEach(function(r){
       var x=r.x,p=x.type==='payment',mk=String(x.date).slice(0,7);
       if(mk!==lastM){if(lastM)rows.push(sumR(lastM));lastM=mk;rows.push({band:true,label:monthLabel(x.date)})}
@@ -1937,7 +1937,7 @@ function runStatement(c,from,to){
   });
   if(!list.length){toast('لا توجد حركات ضمن هذه الفترة');return}
   var rows=[],lastM='',lastBal=0;
-  function sumRow(mk,bb){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+fm(m.d,cur)+'  ·  تسديد: '+fm(m.p,cur)+'  ·  المتبقي نهاية الشهر: '+(bb<0?'-'+fm(-bb,cur):fm(bb,cur))}}
+  function sumRow(mk,bb){var m=mon[mk];return {band:'sum',label:'مجموع '+monthLabel(mk+'-01'),label2:'دين: '+fm(m.d,cur)+'  ·  المتبقي نهاية الشهر: '+(bb<0?'-'+fm(-bb,cur):fm(bb,cur))}}
   if(from)rows.push({band:'open',label:'رصيد سابق قبل '+showD(from),label2:'المتبقي: '+fm(opening,cur)});
   list.forEach(function(r){
     var x=r.x,d=r.d;
