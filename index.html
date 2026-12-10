@@ -1467,12 +1467,24 @@ function openTxs(){
     toast('جارٍ إنشاء ملف PDF…');
     var sm={IQD:[0,0],USD:[0,0]};shown.forEach(function(r){sm[r.c.cur][r.x.type==='payment'?0:1]+=r.x.amount});
     function line(i){return money(sm.IQD[i])+(sm.USD[i]?' + $'+money(sm.USD[i]):'')}
+    var net=sm.IQD[1]-sm.IQD[0];
+    var rows=[],lastM='',cnt=0,mon={};
+    shown.forEach(function(r){var mk=String(r.x.date).slice(0,7);mon[mk]=mon[mk]||{d:0,p:0};mon[mk][r.x.type==='payment'?'p':'d']+=r.x.amount});
+    shown.forEach(function(r){
+      var x=r.x,p=x.type==='payment',mk=String(x.date).slice(0,7);
+      if(mk!==lastM){lastM=mk;var m=mon[mk];rows.push({band:true,label:monthLabel(x.date),label2:'دين: '+money(m.d)+'   ·   تسديد: '+money(m.p)})}
+      cnt++;var rem=Math.max(0,calc(r.c).rem);
+      rows.push({tint:p?'#f0faf4':'#fff6f5',
+        cells:[String(cnt),[showD(x.date),timeOf(x)],[r.c.name,x.note||''],p?'—':fm(x.amount,r.c.cur),p?fm(x.amount,r.c.cur):'—',fm(rem,r.c.cur),byName(x)],
+        colors:['#64788a','#13283b','#13283b',p?'#c3ccd4':'#a3352b',p?'#1d7a4b':'#c3ccd4',rem>0?'#9a4a14':'#1d7a4b','#64788a'],bold:[0,1,1,1,1,1,0]});
+    });
     buildReport({
-      title:'نظام الديون — الحركات المالية',sub:f.range?'من '+showD(f.from)+' إلى '+showD(f.to):'كل التواريخ',
-      stats:[['عدد الحركات',String(shown.length),'#13283b'],['إجمالي المستلم',line(0),'#1d7a4b'],['إجمالي الديون',line(1),'#a3352b']],
-      cols:[{w:250,h:'التاريخ والوقت',a:'r'},{w:230,h:'الاسم',a:'r'},{w:150,h:'النوع',a:'c'},{w:190,h:'المبلغ',a:'c'},{w:140,h:'بواسطة',a:'r'},{w:160,h:'ملاحظة',a:'r'}],
-      rows:shown.map(function(r){var p=r.x.type==='payment';return {tint:p?'#edf8f2':'#ffffff',cells:[dtText(r.x),r.c.name,p?'استلام/تسديد':'دين',fm(r.x.amount,r.c.cur),byName(r.x),r.x.note||''],colors:['#64788a','#13283b',p?'#1d7a4b':'#a3352b',p?'#1d7a4b':'#a3352b','#13283b','#64788a']}}),
-      total:null
+      title:'نظام الديون — كشف الحركات المالية',sub:f.range?'من '+showD(f.from)+' إلى '+showD(f.to):'كل التواريخ',
+      stats:[['عدد الحركات',String(shown.length),'#13283b'],['إجمالي الديون',line(1),'#a3352b'],['إجمالي التسديد',line(0),'#1d7a4b'],['الفرق (دين − تسديد)',money(net)+(sm.USD[0]||sm.USD[1]?' + $'+money(sm.USD[1]-sm.USD[0]):''),net>0?'#9a4a14':'#1d7a4b']],
+      legend:[['#a3352b','عمود «دين» = مبلغ أُضيف على العميل',340,400],['#1d7a4b','عمود «تسديد» = مبلغ استُلم منه',340,380],['#9a4a14','«المتبقي الآن» = ما بقي عليه حالياً',340,380]],
+      cols:[{w:56,h:'#',a:'c'},{w:200,h:'التاريخ',a:'r'},{w:300,h:'العميل والملاحظة',a:'r'},{w:165,h:'دين',a:'c'},{w:165,h:'تسديد',a:'c'},{w:174,h:'المتبقي الآن',a:'c'},{w:80,h:'بواسطة',a:'r'}],
+      rows:rows,
+      total:['','','المجموع',line(1),line(0),'','']
     }).then(function(blob){saveFile('transactions-'+today()+'.pdf',blob,'الحركات')}).catch(function(){toast('تعذر إنشاء الملف')});
   });
   paint();
@@ -1760,60 +1772,111 @@ function pdfFromJpegs(items){
 function buildReport(o){
   var fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('700 30px Tajawal','نظام'),document.fonts.load('500 26px Tajawal','نظام'),document.fonts.load('800 30px Tajawal','نظام')]).catch(function(){}):Promise.resolve();
   return fontsReady.then(function(){
-    var W=1240,H=1754,M=60,FF='Tajawal,"Segoe UI",Tahoma,sans-serif',pages=[],ctx,y;
+    var W=1240,H=1754,M=50,FF='Tajawal,"Segoe UI",Tahoma,sans-serif',pages=[],ctx,y,TW=W-2*M;
+    var twoLine=o.rows.some(function(r){return r.cells&&r.cells.some(function(c){return Array.isArray(c)})});
+    var RH=twoLine?74:60;
     function txt(s,x,yy,weight,size,color,align,maxW){
       s=String(s);var px=size;ctx.font=weight+' '+px+'px '+FF;
-      if(maxW){while(ctx.measureText(s).width>maxW&&px>15){px-=1;ctx.font=weight+' '+px+'px '+FF}
+      if(maxW){while(ctx.measureText(s).width>maxW&&px>14){px-=1;ctx.font=weight+' '+px+'px '+FF}
         while(ctx.measureText(s).width>maxW&&s.length>2)s=s.slice(0,-2)+'…'}
       ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(s,x,yy);
     }
+    function colX(i){var x=W-M;for(var k=0;k<i;k++)x-=o.cols[k].w;return x}
+    function vlines(y0,h){
+      ctx.strokeStyle='#e6ecf2';ctx.lineWidth=1.5;
+      o.cols.forEach(function(c,i){if(i===0)return;var x=colX(i);ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y0+h);ctx.stroke()});
+    }
     function head(){
-      ctx.fillStyle='#14283b';ctx.fillRect(M,y,W-2*M,60);
-      var x=W-M;
-      o.cols.forEach(function(c){txt(c.h,c.a==='c'?x-c.w/2:x-16,y+31,700,24,'#ffffff',c.a==='c'?'center':'right',c.w-20);x-=c.w});
-      y+=60;
+      ctx.fillStyle='#14283b';ctx.fillRect(M,y,TW,64);
+      o.cols.forEach(function(c,i){var x=colX(i);txt(c.h,c.a==='c'?x-c.w/2:x-16,y+33,700,23,'#ffffff',c.a==='c'?'center':'right',c.w-20)});
+      y+=64;
+    }
+    function legend(){
+      var items=o.legend,x=W-M;
+      ctx.fillStyle='#f8fafc';ctx.fillRect(M,y,TW,52);ctx.strokeStyle='#e3e9ef';ctx.lineWidth=1.5;ctx.strokeRect(M,y,TW,52);
+      items.forEach(function(it){
+        ctx.fillStyle=it[0];ctx.fillRect(x-34,y+15,22,22);
+        txt(it[1],x-44,y+27,600,20,'#3b4f61','right',it[2]||330);x-=(it[3]||360);
+      });
+      y+=72;
     }
     function newPage(first){
       var cv=document.createElement('canvas');cv.width=W;cv.height=H;ctx=cv.getContext('2d');
       ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.direction='rtl';ctx.textBaseline='middle';pages.push(cv);
       y=M;
       if(first){
-        txt(S().shop,W-M,y+30,800,46,'#14283b','right',W-2*M-300);
-        txt('صاحب الحساب',M,y+30,500,24,'#64788a','left');
-        ctx.fillStyle='#e0a800';ctx.fillRect(M,y+66,W-2*M,4);
-        y+=94;
-        txt(o.title,W-M,y+34,800,38,'#13283b','right',W-2*M-300);
-        txt(o.sub||showD(today()),M,y+34,500,26,'#64788a','left');
-        y+=100;
-        var bw=(W-2*M-60)/4;
+        txt(S().shop,W-M,y+30,800,46,'#14283b','right',TW-300);
+        txt('كشف رسمي',M,y+30,500,22,'#64788a','left');
+        ctx.fillStyle='#e0a800';ctx.fillRect(M,y+66,TW,4);
+        y+=92;
+        txt(o.title,W-M,y+34,800,38,'#13283b','right',TW-330);
+        txt(o.sub||showD(today()),M,y+34,500,23,'#64788a','left',330);
+        y+=84;
+        var n=o.stats.length,gap=18,bw=(TW-gap*(n-1))/n;
         o.stats.forEach(function(it,i){
-          var x=W-M-(i+1)*bw-i*20;
-          ctx.fillStyle='#f4f7fa';ctx.fillRect(x,y,bw,104);ctx.strokeStyle='#dbe4ec';ctx.lineWidth=2;ctx.strokeRect(x,y,bw,104);
-          txt(it[0],x+bw-18,y+30,500,22,'#64788a','right',bw-36);
-          txt(it[1],x+bw-18,y+70,800,36,it[2],'right',bw-36);
+          var x=W-M-(i+1)*bw-i*gap;
+          ctx.fillStyle='#f4f7fa';ctx.fillRect(x,y,bw,108);ctx.strokeStyle='#dbe4ec';ctx.lineWidth=2;ctx.strokeRect(x,y,bw,108);
+          ctx.fillStyle=it[2];ctx.fillRect(x,y,bw,7);
+          txt(it[0],x+bw-18,y+36,500,21,'#64788a','right',bw-36);
+          txt(it[1],x+bw-18,y+76,800,34,it[2],'right',bw-36);
         });
-        y+=140;
+        y+=134;
+        if(o.legend)legend();
       }
       head();
     }
     newPage(true);
     o.rows.forEach(function(r){
-      if(y+58>H-110)newPage(false);
-      ctx.fillStyle=r.tint||'#ffffff';ctx.fillRect(M,y,W-2*M,58);
-      ctx.strokeStyle='#e3e9ef';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(M,y+58);ctx.lineTo(W-M,y+58);ctx.stroke();
-      var x=W-M;
-      o.cols.forEach(function(c,i){txt(r.cells[i],c.a==='c'?x-c.w/2:x-16,y+30,700,24,r.colors[i]||'#13283b',c.a==='c'?'center':'right',c.w-24);x-=c.w});
-      y+=58;
+      if(r.band){
+        if(y+54>H-110)newPage(false);
+        ctx.fillStyle=r.band==='open'?'#fff4d6':'#e4ebf2';ctx.fillRect(M,y,TW,52);
+        ctx.strokeStyle='#cfd9e3';ctx.lineWidth=1.5;ctx.strokeRect(M,y,TW,52);
+        txt(r.label,W-M-18,y+27,800,24,'#13283b','right',TW*0.55);
+        if(r.label2)txt(r.label2,M+18,y+27,700,22,'#3b4f61','left',TW*0.45);
+        y+=52;return;
+      }
+      if(y+RH>H-110)newPage(false);
+      ctx.fillStyle=r.tint||'#ffffff';ctx.fillRect(M,y,TW,RH);
+      vlines(y,RH);
+      ctx.strokeStyle='#dde5ec';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(M,y+RH);ctx.lineTo(W-M,y+RH);ctx.stroke();
+      o.cols.forEach(function(c,i){
+        var x=colX(i),cell=r.cells[i],ax=c.a==='c'?x-c.w/2:x-16,al=c.a==='c'?'center':'right',col=(r.colors&&r.colors[i])||'#13283b';
+        var b=r.bold&&r.bold[i]?800:700;
+        if(Array.isArray(cell)){
+          txt(cell[0],ax,y+27,b,24,col,al,c.w-24);
+          if(cell[1])txt(cell[1],ax,y+54,500,18,cell[2]||'#64788a',al,c.w-24);
+        }else txt(cell,ax,y+RH/2+1,b,24,col,al,c.w-24);
+      });
+      y+=RH;
     });
     if(o.total){
-      if(y+70>H-110)newPage(false);
-      ctx.fillStyle='#f4f7fa';ctx.fillRect(M,y,W-2*M,66);
-      var x=W-M;
-      o.cols.forEach(function(c,i){if(o.total[i])txt(o.total[i],c.a==='c'?x-c.w/2:x-16,y+34,800,26,'#13283b',c.a==='c'?'center':'right',c.w-24);x-=c.w});
+      if(y+72>H-110)newPage(false);
+      ctx.fillStyle='#14283b';ctx.fillRect(M,y,TW,70);
+      o.cols.forEach(function(c,i){var x=colX(i);if(o.total[i])txt(o.total[i],c.a==='c'?x-c.w/2:x-16,y+36,800,26,'#ffffff',c.a==='c'?'center':'right',c.w-24)});
+      y+=70;
+    }
+    if(o.equation){
+      var eq=o.equation,ops=o.ops||[],bh=130,need=bh+60;
+      if(y+need>H-110)newPage(false);
+      y+=36;
+      var n=eq.length,opw=54,bw=(TW-opw*(n-1))/n,x=W-M;
+      eq.forEach(function(it,i){
+        var bx=x-bw;
+        ctx.fillStyle='#f4f7fa';ctx.fillRect(bx,y,bw,bh);ctx.strokeStyle=it[2];ctx.lineWidth=4;ctx.strokeRect(bx,y,bw,bh);
+        txt(it[0],bx+bw/2,y+38,600,22,'#64788a','center',bw-24);
+        txt(it[1],bx+bw/2,y+88,800,i===n-1?40:34,it[2],'center',bw-24);
+        x=bx;
+        if(i<n-1){txt(ops[i]||'',x-opw/2,y+bh/2,800,44,'#64788a','center');x-=opw}
+      });
+      y+=bh;
+      if(o.note){y+=22;txt(o.note,W-M,y+14,500,19,'#64788a','right',TW)}
     }
     pages.forEach(function(cv,i){
       var g=cv.getContext('2d');g.direction='rtl';g.textBaseline='middle';
-      g.font='500 22px '+FF;g.fillStyle='#64788a';g.textAlign='center';g.fillText('صفحة '+(i+1)+' من '+pages.length,W/2,H-50);
+      g.strokeStyle='#dde5ec';g.lineWidth=1.5;g.beginPath();g.moveTo(M,H-86);g.lineTo(W-M,H-86);g.stroke();
+      g.font='500 21px '+FF;g.fillStyle='#64788a';g.textAlign='center';g.fillText('صفحة '+(i+1)+' من '+pages.length,W/2,H-52);
+      g.textAlign='right';g.fillText(S().shop,W-M,H-52);
+      g.textAlign='left';g.fillText(showD(today()),M,H-52);
     });
     return Promise.all(pages.map(function(cv){
       return new Promise(function(res){cv.toBlob(function(b){b.arrayBuffer().then(function(buf){res({bytes:new Uint8Array(buf),w:cv.width,h:cv.height})})},'image/jpeg',0.92)});
@@ -1856,25 +1919,47 @@ function makeStatement(c){
     closeOv(o.ov);runStatement(c,range?from:'',range?to:'');
   });
 }
+var MONTHS_AR=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+function monthLabel(d){var p=String(d).split('-');return MONTHS_AR[(+p[1]||1)-1]+' '+p[0]}
 function runStatement(c,from,to){
-  var k=calc(c),bal=0,opening=0,pd=0,pp=0;
+  var k=calc(c),bal=0,opening=0,pd=0,pp=0,n=0,cur=c.cur;
   toast('جارٍ إنشاء كشف الحساب…');
-  var rows=[];
+  var list=[],mon={};
   c.txs.forEach(function(x){
     var d=x.type==='debt';bal+=d?x.amount:-x.amount;
     if(from&&x.date<from){opening=bal;return}
     if(to&&x.date>to)return;
     if(d)pd+=x.amount;else pp+=x.amount;
-    rows.push({tint:d?'#ffffff':'#edf8f2',cells:[dtText(x),(d?'دين':'دفعة')+(x.note?' — '+x.note:''),d?fm(x.amount,c.cur):'',d?'':fm(x.amount,c.cur),fm(bal,c.cur),byName(x)],colors:['#64788a','#13283b','#a3352b','#1d7a4b','#13283b','#64788a']});
+    var mk=String(x.date).slice(0,7);mon[mk]=mon[mk]||{d:0,p:0};mon[mk][d?'d':'p']+=x.amount;
+    list.push({x:x,bal:bal,d:d,mk:mk});
   });
-  if(from&&opening!==0)rows.unshift({tint:'#f4f7fa',cells:['قبل '+showD(from),'رصيد سابق','','',fm(opening,c.cur),''],colors:['#64788a','#64788a','#a3352b','#1d7a4b','#13283b','#64788a']});
-  if(!rows.length){toast('لا توجد حركات ضمن هذه الفترة');return}
+  if(!list.length){toast('لا توجد حركات ضمن هذه الفترة');return}
+  var rows=[],lastM='';
+  if(from)rows.push({band:'open',label:'رصيد سابق قبل '+showD(from),label2:'المتبقي: '+fm(opening,cur)});
+  list.forEach(function(r){
+    var x=r.x,d=r.d;
+    if(r.mk!==lastM){lastM=r.mk;var m=mon[r.mk];rows.push({band:true,label:monthLabel(x.date),label2:'دين الشهر: '+fm(m.d,cur)+'   ·   تسديد الشهر: '+fm(m.p,cur)})}
+    n++;
+    var sub=(x.note?x.note:'')+(d&&x.due?(x.note?'  ·  ':'')+'استحقاق '+showD(x.due):'');
+    rows.push({tint:d?'#fff6f5':'#f0faf4',
+      cells:[String(n),[showD(x.date),timeOf(x)],[d?'دين':'تسديد',sub,'#64788a'],d?fm(x.amount,cur):'—',d?'—':fm(x.amount,cur),(r.bal<0?'-'+fm(-r.bal,cur):fm(r.bal,cur)),byName(x)],
+      colors:['#64788a',d?'#a3352b':'#1d7a4b',d?'#a3352b':'#1d7a4b',d?'#a3352b':'#c3ccd4',d?'#c3ccd4':'#1d7a4b',r.bal<=0?'#1d7a4b':'#13283b','#64788a'],
+      bold:[0,1,1,1,1,1,0]});
+  });
   var period=from?'من '+showD(from)+' إلى '+showD(to):'كل التواريخ';
+  var stats=from?[['دين الفترة',fm(pd,cur),'#a3352b'],['تسديد الفترة',fm(pp,cur),'#1d7a4b'],['المتبقي نهاية الفترة',fm(bal,cur),'#9a4a14'],['المتبقي حالياً',fm(Math.max(0,k.rem),cur),'#13283b']]
+    :[['إجمالي الدين',fm(k.total,cur),'#a3352b'],['إجمالي المستلم',fm(k.paid,cur),'#1d7a4b'],['المتبقي على العميل',fm(Math.max(0,k.rem),cur),'#9a4a14'],['الحالة',k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعده':'متأخر '+k.delay+' يوم',k.status==='late'?'#a3352b':'#13283b']];
+  var eq=from?[['رصيد سابق',fm(opening,cur),'#64788a'],['دين الفترة',fm(pd,cur),'#a3352b'],['تسديد الفترة',fm(pp,cur),'#1d7a4b'],['المتبقي نهاية الفترة',fm(bal,cur),'#9a4a14']]
+    :[['إجمالي الدين',fm(pd,cur),'#a3352b'],['إجمالي التسديد',fm(pp,cur),'#1d7a4b'],['المتبقي على العميل',fm(bal,cur),'#9a4a14']];
   buildReport({
-    title:'كشف حساب — '+c.name,sub:period+'  ·  '+showD(today())+(c.phone?'  ·  '+c.phone:''),
-    stats:from?[['دين الفترة',fm(pd,c.cur),'#a3352b'],['مستلم الفترة',fm(pp,c.cur),'#1d7a4b'],['الرصيد بنهاية الفترة',fm(bal,c.cur),'#9a4a14'],['المتبقي حالياً',fm(Math.max(0,k.rem),c.cur),'#13283b']]:[['إجمالي الدين',fm(k.total,c.cur),'#a3352b'],['المستلم',fm(k.paid,c.cur),'#1d7a4b'],['المتبقي',fm(Math.max(0,k.rem),c.cur),'#9a4a14'],['الحالة',k.status==='paid'?'مسدد':k.delay===0?'لم يحل موعده':'متأخر '+k.delay+' يوم',k.status==='late'?'#a3352b':'#13283b']],
-    cols:[{w:250,h:'التاريخ والوقت',a:'r'},{w:270,h:'البيان',a:'r'},{w:160,h:'دين',a:'c'},{w:160,h:'دفعة',a:'c'},{w:160,h:'الرصيد',a:'c'},{w:120,h:'بواسطة',a:'r'}],
-    rows:rows,total:null
+    title:'كشف حساب — '+c.name,sub:period+(c.phone?'  ·  '+c.phone:''),
+    stats:stats,
+    legend:[['#a3352b','دين = مبلغ أُضيف على الحساب',340,380],['#1d7a4b','تسديد = مبلغ استلمناه من العميل',340,400],['#9a4a14','المتبقي = ما بقي على العميل بعد الحركة',360,420]],
+    cols:[{w:56,h:'#',a:'c'},{w:200,h:'التاريخ',a:'r'},{w:300,h:'البيان',a:'r'},{w:165,h:'دين',a:'c'},{w:165,h:'تسديد',a:'c'},{w:174,h:'المتبقي بعد الحركة',a:'c'},{w:80,h:'بواسطة',a:'r'}],
+    rows:rows,
+    total:['','','المجموع',fm(pd,cur),fm(pp,cur),fm(bal,cur),''],
+    equation:eq,ops:from?['+','−','=']:['−','='],
+    note:'المتبقي = مجموع الديون − مجموع التسديدات'
   }).then(function(blob){saveFile('statement-'+c.no+'-'+(from?from+'_'+to:today())+'.pdf',blob,'كشف الحساب')}).catch(function(){toast('تعذر إنشاء كشف الحساب')});
 }
 
