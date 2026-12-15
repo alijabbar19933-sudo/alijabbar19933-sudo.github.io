@@ -301,8 +301,39 @@ input:not([type=radio]):not([type=checkbox]),select,textarea{font-size:16px}
 
 .mtbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;max-height:340px}
 .mtbl{width:100%;border-collapse:collapse;font-size:13.5px}
-.logh{display:flex;align-items:center;gap:8px}.logh h4{flex:1;min-width:0}
+.logh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.logh h4{flex:1;min-width:0}
 .persel{-webkit-appearance:none;appearance:none;border:1px solid var(--line);background:var(--surface2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2393a6b8' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat 10px center;color:var(--ink);border-radius:999px;padding:6px 12px 6px 26px;font:700 12px var(--font);max-width:48%;flex:0 0 auto}
+.pdfb{border-radius:999px;background:#3949ab;color:#fff;border-color:#3949ab;font-weight:800;font-size:12px;padding:6px 12px;flex:0 0 auto}
+.btn.remind{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;border:1.5px solid #5c6bc0;color:#5c6bc0;border-radius:999px;font-weight:800;background:transparent}
+.btn.remind[aria-disabled="true"]{opacity:.4}
+.c-mob{display:none}
+.cmr{display:flex;align-items:center;gap:12px}
+.cm-av{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;background:#e3e1fb;color:#3949ab;cursor:pointer}
+.cm-av.s-late{background:#fbd5d0;color:#a3231a}.cm-av.s-warn{background:#fdecb3;color:#7a5a00}.cm-av.s-paid{background:#d6f0e1;color:#1d7a4b}
+.cm-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;cursor:pointer}
+.cm-info b{font-size:16.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-bal{font-size:13px;color:var(--muted)}.cm-bal em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.cm-bal em.owe{color:#d32f23}.cm-bal em.ok{color:#1b9a55}
+.cm-st{white-space:nowrap;font-size:11.5px;font-weight:700;color:var(--muted)}.cm-st.p-late{color:#d32f23}.cm-st.p-warn{color:#c08a00}.cm-st.p-paid{color:#1b9a55}
+.cm-note{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-btns{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.cb{all:unset;cursor:pointer;box-sizing:border-box;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:700;line-height:1}
+.cb.pay{background:rgba(22,160,90,.16);color:#16a05a}.cb.debt{background:rgba(224,38,28,.14);color:#e0261c}.cb.lk{width:30px;height:30px;font-size:15px;background:rgba(120,135,150,.16)}
+.cb[disabled]{opacity:.3;cursor:default}
+.cmr{width:100%;box-sizing:border-box;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px}
+.cm-info{overflow:hidden}
+.cm-btns{gap:6px}
+.cb,.cb.lk{width:34px;height:34px;font-size:22px;flex:0 0 34px}
+.cb.lk{font-size:0;position:relative}
+.cb.lk::before{content:'';width:15px;height:15px;background:currentColor;opacity:.75;-webkit-mask:var(--lki) center/contain no-repeat;mask:var(--lki) center/contain no-repeat}
+.cb.lk{--lki:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M17 8h-1V6a4 4 0 0 0-7.9-.9l1.9.4A2 2 0 0 1 14 6v2H6v13h12V8z'/></svg>");color:#607080}
+.cb.lk.on{--lki:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2a5 5 0 0 0-5 5v2H6v13h12V9h-1V7a5 5 0 0 0-5-5zm-3 7V7a3 3 0 0 1 6 0v2z'/></svg>");color:#d32f23}
+@media (max-width:820px){
+  .tblwrap{border:0;border-radius:0;overflow:visible;background:none}
+  .tbl tbody tr{display:block!important;grid-template-columns:none!important;border:1px solid var(--line);border-radius:18px;margin:0 0 10px;padding:12px;background:var(--surface)}
+  .tbl tbody tr:first-child{border-top:1px solid var(--line)}
+  .tbl td:not(.c-mob):not(.empty-cell){display:none}
+  .tbl td.c-mob{display:block}
+}
 .mlistwrap{border:0!important;border-radius:0}.mlist{display:flex;flex-direction:column;gap:8px;padding:2px 0 8px}
 .mcard{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:14px}
 .mcard.b{background:rgba(46,125,200,.08)}.mcard.b .mic{background:#2e7dc8;font-size:16px}.mcard.b .amt{color:#2e7dc8}.mcard.d{background:rgba(224,38,28,.06)}.mcard.p{background:rgba(22,160,90,.08)}
@@ -1124,6 +1155,7 @@ function renderTable(){
     var c=r.c,k=r.k;
     return '<tr class="r-'+k.status+'" data-id="'+c.id+'">'+
       '<td class="c-no"><span class="no">'+c.no+'</span></td>'+
+      '<td class="c-mob">'+nsClient(c)+'<div class="cmr"><span class="cm-av s-'+k.status+'" data-act="view">'+esc(Array.from(String(c.name).trim())[0]||'؟')+'</span><div class="cm-info" data-act="view"><b>'+esc(c.name)+'</b><span class="cm-bal">الرصيد: <em class="'+(k.rem>0?'owe':'ok')+'">'+fm(Math.max(0,k.rem),c.cur)+'</em></span><small class="cm-st p-'+k.status+'">'+delayText(k)+(k.due?' · '+showD(k.due):'')+'</small>'+(c.note?'<small class="cm-note">📝 '+esc(c.note)+'</small>':'')+'</div><div class="cm-btns"><button class="cb lk'+(c.locked?' on':'')+'" type="button" data-act="lock" aria-label="'+(c.locked?'فتح قفل الدين':'قفل الدين')+'"></button><button class="cb pay" type="button" data-act="pay" aria-label="تسديد"'+(k.rem>0?'':' disabled')+'>−</button><button class="cb debt" type="button" data-act="debt" aria-label="دين"'+(c.locked&&k.rem>0?' disabled':'')+'>+</button></div></div></td>'+
       '<td class="c-name" data-label="'+(isSup()?'اسم المورد':'اسم العميل')+'">'+nsClient(c)+'<button class="namebtn" type="button" data-act="view">'+esc(c.name)+'</button>'+'<button class="lockbtn'+(c.locked?' on':'')+'" type="button" data-act="lock" aria-label="'+(c.locked?'فتح قفل الدين':'قفل الدين')+'">'+(c.locked?'🔒':'🔓')+'</button>'+(c.phone?'<small>'+esc(c.phone)+'</small>'+qIcons(c):'')+'</td>'+
       '<td class="num debt" data-label="إجمالي الدين">'+fm(k.ct,c.cur)+'</td>'+
       '<td class="num got" data-label="المبلغ المستلم">'+fm(k.cp,c.cur)+'</td>'+
@@ -1335,6 +1367,7 @@ function paintClient(){
     '<div><span class="pill p-'+k.status+'">'+(k.status==='paid'?'مسدد بالكامل':k.delay===0?'لم يحل موعد الاستحقاق':'متأخر '+k.delay+' يوم')+'</span>'+(k.due?' <small class="due" style="display:inline">أقرب استحقاق '+showD(k.due)+'</small>':'')+'</div>'+
     limitBar(c,k)+
     (c.locked?'<div class="lockmsg">🔒 الدين مقفل'+(c.lockBy?' بواسطة '+esc(c.lockBy):'')+(debtBlocked(c)?': لا يمكن إضافة دين جديد حتى يُسدَّد المتبقي ('+fm(calc(c).rem,c.cur)+') بالكامل. التسديد متاح.':'. تم التسديد كاملاً، يمكن إضافة دين.')+'</div>':'')+
+    (ed?'':'<a class="btn remind" href="'+(num?'https://wa.me/'+num+'?text='+encodeURIComponent(msg):'#')+'" target="_blank" rel="noopener" '+(num&&k.rem>0?'':'aria-disabled="true"')+'>🔔 ارسال تذكير</a>')+
     '<form id="fTx" class="sec" novalidate>'+(ed?'<h4>تعديل حركة</h4>':'')+''+
       '<div class="segrow"><div class="seg" role="radiogroup" aria-label="نوع الحركة"><label><input type="radio" name="type" value="payment"'+(ed&&!isDebt?' checked':'')+'><span>دفعة مستلمة</span></label><label><input type="radio" name="type" value="debt"'+(isDebt?' checked':'')+'><span>دين إضافي</span></label></div>'+(!ed&&k.rem>0?'<button class="zerobtn" type="button" data-zero>✓ تصفير</button>':'')+'<button class="mini-edit" type="button" data-editc>تعديل العميل</button></div>'+
       '<div class="grid2"><label class="field">المبلغ<input class="inp" name="amount" inputmode="numeric" placeholder="0" data-first value="'+(ed?money(ed.amount):'')+'"></label>'+
@@ -1343,7 +1376,7 @@ function paintClient(){
       '<label class="field">ملاحظة<input class="inp" name="note" value="'+(ed?esc(ed.note):'')+'"></label></div>'+
       '<div class="err" id="eTx" role="alert"></div>'+
       '<div class="foot"><button class="btn solid" type="submit">'+(ed?'حفظ التعديل':'حفظ الحركة')+'</button>'+(ed?'<button class="btn" type="button" data-canceledit>إلغاء التعديل</button>':'')+'</div></form>'+
-    '<div class="sec logsec"><div class="grab" data-grab role="button" aria-label="سحب لتوسيع أو تصغير السجل"><span></span></div><div class="logh"><h4 data-grab>سجل الحركات ('+txs.length+') <small class="grabhint">'+(cm.logfull?'▼ اسحب للأسفل':'▲ اسحب للأعلى')+'</small></h4><select class="persel" id="perSel" aria-label="فترة الحركات">'+[['all','الجميع'],['last','من آخر دفعة'],['month','الشهر الحالي'],['year','من بداية السنة']].map(function(o){return '<option value="'+o[0]+'"'+(per===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'+
+    '<div class="sec logsec"><div class="grab" data-grab role="button" aria-label="سحب لتوسيع أو تصغير السجل"><span></span></div><div class="logh"><h4 data-grab>سجل الحركات ('+txs.length+') <small class="grabhint">'+(cm.logfull?'▼ اسحب للأسفل':'▲ اسحب للأعلى')+'</small></h4><select class="persel" id="perSel" aria-label="فترة الحركات">'+[['all','الجميع'],['last','من آخر دفعة'],['month','الشهر الحالي'],['year','من بداية السنة']].map(function(o){return '<option value="'+o[0]+'"'+(per===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><button class="btn pdfb" type="button" data-stmt>📄 تقرير</button></div>'+
       (txs.length?'<div class="mtbl-wrap mlistwrap"><div class="mlist">'+
         '<div class="mcard b"><div class="mic">■</div><div class="mbody"><b>رصيد نهاية المدة</b><small>'+showD(today())+'</small></div><div class="mside"><b class="amt">'+(bb<0?'-'+fm(-bb,c.cur):fm(bb,c.cur))+'</b></div></div>'+
         txs.map(function(x){var p=x.type==='payment',nb=nsBadge('txs/'+x.id),bl=bm[x.id];return (nb?'<div class="nsrow">'+nb+'</div>':'')+'<div class="mcard '+(p?'p':'d')+'"><div class="mic">'+(p?'−':'+')+'</div><div class="mbody"><b>'+(p?'دفعة مستلمة':'دين إضافي')+'</b><small>'+dtCell(x).replace('<small class="tm">',' · <small class="tm">')+'</small>'+(byName(x)?'<small>✍️ بواسطة: '+esc(byName(x))+'</small>':'')+'<small>الرصيد: '+(bl<0?'-'+fm(-bl,c.cur):fm(bl,c.cur))+(!p?' · استحقاق '+showD(x.due||addDays(x.date,S().termDays)):'')+'</small>'+(x.note?'<small>📝 '+esc(x.note)+'</small>':'')+'</div><div class="mside"><b class="amt '+(p?'t-pay':'t-debt')+'">'+(p?'−':'+')+fm(x.amount,c.cur)+'</b><div class="macts"><button type="button" class="ed" data-edittx="'+x.id+'" aria-label="تعديل">✎</button><button type="button" class="dl" data-deltx="'+x.id+'" aria-label="حذف">🗑</button></div></div></div>'}).join('')+
@@ -1355,10 +1388,10 @@ function paintClient(){
       '<label class="field">الهاتف<input class="inp" name="phone" dir="ltr" inputmode="tel" value="'+esc(c.phone)+'"></label>'+
       '<label class="field">العملة'+curSelect(c.cur)+'</label></div>'+
       '<label class="field">حد الدين الأقصى (اتركه فارغاً = بدون حد)<input class="inp" name="limit" inputmode="numeric" placeholder="بدون حد" value="'+(c.limit?money(c.limit):'')+'"></label>'+
+      '<label class="field">ملاحظات<textarea class="inp" name="note" rows="2">'+esc(c.note)+'</textarea></label>'+
       '<div class="err" id="eEdit" role="alert"></div>'+
       '<div class="erow"><button class="btn solid" type="submit">حفظ البيانات</button><button class="btn" type="button" data-editclose>رجوع</button></div></form></details>'+
-    '<div class="foot"><a class="btn good" href="'+(num?'https://wa.me/'+num+'?text='+encodeURIComponent(msg):'#')+'" target="_blank" rel="noopener" '+(num&&k.rem>0?'':'aria-disabled="true"')+'>تذكير واتساب</a>'+
-      '<button class="btn" type="button" data-stmt>كشف حساب PDF</button>'+
+    '<div class="foot">'+
       '<button class="btn danger sp" type="button" data-delclient>حذف العميل</button><button class="btn" type="button" data-close>إغلاق</button></div>';
   var fTx=m.querySelector('#fTx');
   var tRadios=[].slice.call(fTx.querySelectorAll('input[name=type]')),zb=m.querySelector('[data-zero]');
@@ -1419,7 +1452,7 @@ function paintClient(){
     var f=e.target,name=f.name.value.trim();
     if(!name){m.querySelector('#eEdit').textContent='الاسم مطلوب.';return}
     var lim=parseAmt(f.limit.value)||0;
-    putClient(c.id,{no:c.no,name:name,phone:f.phone.value.trim(),cur:f.cur.value,note:c.note,kind:c.kind,createdAt:c.createdAt,locked:c.locked||0,lockBy:c.lockBy||'',limit:lim});
+    putClient(c.id,{no:c.no,name:name,phone:f.phone.value.trim(),cur:f.cur.value,note:f.note.value.trim(),kind:c.kind,createdAt:c.createdAt,locked:c.locked||0,lockBy:c.lockBy||'',limit:lim});
     afterChange();paintClient();toast('تم حفظ بيانات العميل');
   });
   m.querySelectorAll('[data-edittx]').forEach(function(b){b.addEventListener('click',function(){cm.edit=b.getAttribute('data-edittx');paintClient();var f=cm.m.querySelector('#fTx [name=amount]');if(f)f.focus()})});
