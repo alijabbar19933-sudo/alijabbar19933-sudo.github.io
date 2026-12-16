@@ -1601,7 +1601,7 @@ function openTxs(){
     function line(i){return money(sm.IQD[i])+(sm.USD[i]?' + $'+money(sm.USD[i]):'')}
     o.m.querySelector('#txBody').innerHTML=list.length?
       '<div class="mtbl-wrap mlistwrap"><div class="mlist">'+
-      list.map(function(r){var p=r.x.type==='payment',nb=nsBadge('txs/'+r.x.id);return (nb?'<div class="nsrow">'+nb+'</div>':'')+'<div class="mcard '+(p?'p':'d')+'"><div class="mic">'+(p?'−':'+')+'</div><div class="mbody"><b>'+esc(r.c.name)+' · '+(p?'دفعة مستلمة':'دين إضافي')+'</b><small>'+dtCell(r.x).replace('<small class="tm">',' · <small class="tm">')+'</small>'+(byName(r.x)?'<small>✍️ بواسطة: '+esc(byName(r.x))+'</small>':'')+(r.x.note?'<small>📝 '+esc(r.x.note)+'</small>':'')+'</div><div class="mside"><b class="amt '+(p?'t-pay':'t-debt')+'">'+(p?'−':'+')+fm(r.x.amount,r.c.cur)+'</b></div></div>'}).join('')+
+      list.slice().reverse().map(function(r){var p=r.x.type==='payment',nb=nsBadge('txs/'+r.x.id);return (nb?'<div class="nsrow">'+nb+'</div>':'')+'<div class="mcard '+(p?'p':'d')+'"><div class="mic">'+(p?'−':'+')+'</div><div class="mbody"><b>'+esc(r.c.name)+' · '+(p?'دفعة مستلمة':'دين إضافي')+'</b><small>'+dtCell(r.x).replace('<small class="tm">',' · <small class="tm">')+'</small>'+(byName(r.x)?'<small>✍️ بواسطة: '+esc(byName(r.x))+'</small>':'')+(r.x.note?'<small>📝 '+esc(r.x.note)+'</small>':'')+'</div><div class="mside"><b class="amt '+(p?'t-pay':'t-debt')+'">'+(p?'−':'+')+fm(r.x.amount,r.c.cur)+'</b></div></div>'}).join('')+
       '</div></div><div class="msgbox" style="margin-top:10px">'+list.length+' حركة · دفعات '+line(0)+' · ديون '+line(1)+'</div>':
       '<div class="msgbox">لا توجد حركات مطابقة.</div>';
   }
